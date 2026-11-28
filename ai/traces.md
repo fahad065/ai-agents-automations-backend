@@ -1388,3 +1388,8 @@ and reported the page jumping to the top when opening a provider dropdown.
 - Sort order: the form fills the next free number for the chosen type (highest existing + 1); `ServicesService.create()` does the same when `display.sortOrder` is missing or 0 (unit tests added).
 - New niche `home_services` ("Home & Property Services") in the admin dropdown and `translations.ts`.
 - Owner rule recorded in CLAUDE.md ("Service CMS content files"): every content file lists every form field with an exact value, including colour, niche, sort order, platforms and status.
+
+## 2026-11-28 — Car Rental chatbot
+- Pricing confirmed by the owner: Basic $99/mo ($79/mo yearly), Pro $149/mo ($119/mo yearly). Standard features on Basic/Pro; car-rental extras (live fleet availability and booking, online payment and deposit holds, digital agreements and licence upload, pick-up/return reminders, fine and toll handling, several brands) are Custom-only.
+- New chatbot template `car_rental` ↔ slug `car-rental-chatbot` (`chatbot-view.ts`); frontend profile ("Cars & services", "Delivery areas", "Delivery & collection only", "Car booking link"). New niche `automotive` ("Automotive & Mobility") in the admin dropdown and `translations.ts`.
+- CMS content (EN + Gulf AR, every form field), knowledge base (86 entries) for the demo company Drivewise Car Rental (7 branches, 5 countries), brochure `docs/brochures/car-rental-chatbot.html`.

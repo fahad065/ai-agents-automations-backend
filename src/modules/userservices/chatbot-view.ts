@@ -18,6 +18,7 @@ export const TEMPLATE_TO_SERVICE_SLUG: Record<string, string> = {
   auto_dealership: 'auto-dealership-chatbot',
   home_services: 'home-services-chatbot',
   car_rental: 'car-rental-chatbot',
+  pet_care: 'pet-care-chatbot',
 };
 export const SERVICE_SLUG_TO_TEMPLATE: Record<string, string> = Object.fromEntries(
   Object.entries(TEMPLATE_TO_SERVICE_SLUG).map(([template, slug]) => [slug, template]),

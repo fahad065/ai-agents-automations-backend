@@ -11,6 +11,15 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-11-29 — Pet Care & Vet chatbot
+
+- Owner picked Pet Care & Vet as the next chatbot; pricing confirmed: Basic $99/mo ($79/mo yearly), Pro $149/mo ($119/mo yearly). Standard features on Basic/Pro; pet-care extras (live appointment slots and booking, vaccine/check-up reminders, online deposits, pet records and certificates in the chat, boarding check-in forms, several practices) are Custom-only.
+- New template `pet_care` ↔ slug `pet-care-chatbot` (`chatbot-view.ts`); frontend profile with insurance accepted, a "Mobile vet / home visits only" switch and "Areas covered". New niche `pet_care` ("Pet Care & Veterinary").
+- CMS content (EN + Gulf AR, every form field), knowledge base (88 entries) for the demo group Pawsley Pet Care (24-hour hospital + clinic + mobile vet in Dubai, Abu Dhabi, London, Austin, Sydney, Nairobi), brochure `docs/brochures/pet-care-chatbot.html`. Emergency and symptom entries come first: the bot gives emergency numbers and never diagnoses.
+- Demo site `fahad065/logicmate-pet-care-vet-website`, built from the same data file as the knowledge base.
+
+---
+
 ## 2026-11-11 (later) — New `documents` entity: upload capability built, nudge-banner trigger deliberately deferred
 
 User described a larger flow while asking to start the "users module" work

@@ -24,3 +24,4 @@ brochure and the website must never disagree.
 | Auto Dealership chatbot | auto-dealership-chatbot.html | Basic $129 / $99 · Pro $199 / $159 |
 | Home Services chatbot | home-services-chatbot.html | Basic $99 / $79 · Pro $149 / $119 |
 | Car Rental chatbot | car-rental-chatbot.html | Basic $99 / $79 · Pro $149 / $119 |
+| Pet Care & Vet chatbot | pet-care-chatbot.html | Basic $99 / $79 · Pro $149 / $119 |

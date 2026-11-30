@@ -67,7 +67,7 @@ Only one thing: `ServicesService.onModuleInit()` seeds the service catalog (`see
 | `account-deletion` | Data export, 7-day deletion request/cancel + cron |
 | `documents` | A user's private files (ID, licence…): uploaded via `POST /uploads` purpose `user-document` to the private R2 bucket, opened through 5-min signed links. |
 | `storage` | Cloudflare R2 client (`StorageService`, global): signed upload/download URLs, stat, list, delete, server-side `putObject`/`getObject` |
-| `uploads` | **The one upload endpoint** `POST /uploads` — every upload names a *purpose* (`chatbot-knowledge`, `service-media`, `service-brochure`, `user-document`); the purpose decides bucket, folder, types, size and who may upload. New upload features add a purpose in `uploads.service.ts` |
+| `uploads` | **The one upload endpoint** `POST /uploads` — every upload names a *purpose* (`chatbot-knowledge`, `service-video`, `service-thumbnail`, `service-brochure`, `user-document`; `service-media` only for older admin pages); the purpose decides bucket, folder, types, size and who may upload. New upload features add a purpose in `uploads.service.ts` |
 | `feedback` | Testimonials/feedback |
 | `email` | All email templates (Resend) |
 

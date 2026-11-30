@@ -56,7 +56,7 @@ export class StorageCleanupService {
   private async usedKeys(): Promise<Record<string, Set<string>>> {
     const [entries, services, docs] = await Promise.all([
       this.knowledgeModel.find({ 'attachments.0': { $exists: true } }).select('attachments.key').lean(),
-      this.serviceModel.find({}).select('content.demoVideoUrl content.brochureUrl').lean(),
+      this.serviceModel.find({}).select('content.demoVideoUrl content.brochureUrl content.thumbnailUrl').lean(),
       this.documentModel.find({ storageKey: { $exists: true } }).select('storageKey').lean(),
     ]);
     const chatbots = new Set<string>();
@@ -65,7 +65,7 @@ export class StorageCleanupService {
     // change of media domain never makes a used file look unused.
     const servicesUsed = new Set<string>();
     for (const s of services as any[]) {
-      for (const url of [s.content?.demoVideoUrl, s.content?.brochureUrl]) {
+      for (const url of [s.content?.demoVideoUrl, s.content?.brochureUrl, s.content?.thumbnailUrl]) {
         const i = typeof url === 'string' ? url.indexOf('/services/') : -1;
         if (i >= 0) servicesUsed.add(decodeURIComponent(url.slice(i + 1).split(/[?#]/)[0]));
       }

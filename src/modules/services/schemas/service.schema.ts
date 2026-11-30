@@ -110,6 +110,8 @@ export class ServiceContent {
   @Prop({ type: [Object], default: [] }) faq: ServiceFaq[];
   @Prop() demoVideoUrl?: string;
   @Prop() brochureUrl?: string;
+  /** Card / preview picture for the service (uploaded, services/<slug>/images/). */
+  @Prop() thumbnailUrl?: string;
 }
 export const ServiceContentSchema = SchemaFactory.createForClass(ServiceContent);
 

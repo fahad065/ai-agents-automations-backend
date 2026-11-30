@@ -11,6 +11,14 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-11-30 — Service thumbnail + one upload per service file
+
+- Owner: a service has three uploads — how-it-works video, thumbnail and brochure — and the field decides the folder: `services/<slug>/videos/`, `images/`, `files/`.
+- New upload purposes `service-video`, `service-thumbnail`, `service-brochure` (the old `service-brochure` went to `brochures/` and was unused by the frontend). Every format of that kind is accepted: video (MP4, MOV, WebM, MKV, AVI, 3GP, MPG, WMV, FLV… ≤2 GB), thumbnail (JPG, PNG, WebP, AVIF, GIF, BMP ≤25 MB; HEIC/HEIF/TIFF converted to JPG in the browser, SVG refused — it can run scripts), brochure (PDF, Office, OpenDocument, RTF, CSV, TXT, ZIP ≤200 MB, or an image). `service-media` stays for admin pages loaded before this deploy.
+- New field `content.thumbnailUrl`; replacing/clearing it deletes the old file, and the nightly cleanup keeps it. Not shown on the public site yet.
+
+---
+
 ## 2026-11-29 — Pet Care & Vet chatbot
 
 - Owner picked Pet Care & Vet as the next chatbot; pricing confirmed: Basic $99/mo ($79/mo yearly), Pro $149/mo ($119/mo yearly). Standard features on Basic/Pro; pet-care extras (live appointment slots and booking, vaccine/check-up reminders, online deposits, pet records and certificates in the chat, boarding check-in forms, several practices) are Custom-only.

@@ -24,7 +24,7 @@ export class ServicesService implements OnModuleInit {
   ) {}
 
   // Media fields that may point at a file uploaded to our public bucket.
-  private static readonly MEDIA_FIELDS = ['demoVideoUrl', 'brochureUrl'] as const;
+  private static readonly MEDIA_FIELDS = ['demoVideoUrl', 'brochureUrl', 'thumbnailUrl'] as const;
 
   // The R2 key behind one of our own uploaded service files, else null
   // (YouTube links, other sites, files outside services/).
@@ -129,7 +129,7 @@ export class ServicesService implements OnModuleInit {
       { new: true, strict: 'throw', runValidators: true },
     ).catch(rejectUnknownField);
     if (!service) throw new NotFoundException('Service not found');
-    // A replaced or cleared demo video / brochure: delete the old uploaded file.
+    // A replaced or cleared video / brochure / thumbnail: delete the old uploaded file.
     const old = ServicesService.MEDIA_FIELDS
       .filter((f) => (before as any)?.content?.[f] !== (service as any).content?.[f])
       .map((f) => this.ownedMediaKey((before as any)?.content?.[f]))

@@ -8,7 +8,10 @@ import { KnowledgeBase, KnowledgeBaseDocument } from '../chatbots/schemas/knowle
 import {
   IMAGE_TYPES,
   PDF_TYPES,
+  SERVICE_BROCHURE_TYPES,
   SERVICE_MEDIA_TYPES,
+  SERVICE_THUMBNAIL_TYPES,
+  SERVICE_VIDEO_TYPES,
   UploadCaller,
   UploadContext,
   UploadPurpose,
@@ -49,17 +52,12 @@ export class UploadsService implements OnModuleInit {
           this.chatbots.assertMediaQuota(String(input.chatbotId), caller.userId, caller.isAdmin, contentType === 'application/pdf' ? 'pdf' : 'image'),
         inUse: async (key) => !!(await this.knowledgeModel.exists({ 'attachments.key': key })),
       },
-      // Admin: overview/brochure PDF or image for a catalog service (public).
-      'service-brochure': {
-        bucket: 'public',
-        types: { ...PDF_TYPES, ...IMAGE_TYPES },
-        folder: async ({ caller, input }) => {
-          requireAdmin(caller);
-          return `services/${safeId(input.serviceId || 'general', 'serviceId')}/brochures/`;
-        },
-      },
-      // Any media for a catalog service (admin): demo video, brochure,
-      // audio, images, documents — under services/<slug>/<videos|audio|images|files>/.
+      // The three files on a catalog service (admin, public bucket). The
+      // field decides the folder: services/<slug>/videos|images|files/.
+      'service-video': this.serviceAsset(SERVICE_VIDEO_TYPES, 'videos'),
+      'service-thumbnail': this.serviceAsset(SERVICE_THUMBNAIL_TYPES, 'images'),
+      'service-brochure': this.serviceAsset(SERVICE_BROCHURE_TYPES, 'files'),
+      // Older admin pages (before 2026-11-30): any media, folder by file type.
       'service-media': {
         bucket: 'public',
         types: SERVICE_MEDIA_TYPES,
@@ -76,6 +74,17 @@ export class UploadsService implements OnModuleInit {
           const owner = caller.isAdmin && input.userId ? safeId(input.userId, 'userId') : caller.userId;
           return `users/${owner}/documents/`;
         },
+      },
+    };
+  }
+
+  private serviceAsset(types: UploadPurpose['types'], folder: string): UploadPurpose {
+    return {
+      bucket: 'public',
+      types,
+      folder: async ({ caller, input }) => {
+        requireAdmin(caller);
+        return `services/${safeId(input.serviceId || 'general', 'serviceId')}/${folder}/`;
       },
     };
   }

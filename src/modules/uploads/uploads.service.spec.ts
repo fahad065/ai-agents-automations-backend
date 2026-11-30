@@ -75,11 +75,36 @@ describe('UploadsService — POST /uploads', () => {
     await expect(service.createUpload(owner, { purpose: 'chatbot-knowledge', chatbotId: '../users', contentType: 'image/png', size: 1 })).rejects.toThrow(/invalid chatbotId/);
   });
 
-  it('service brochures are admin-only', async () => {
+  it('service video, thumbnail and brochure: admin only, every format of that kind, the field decides the folder', async () => {
     const { service } = make();
-    await expect(service.createUpload(owner, { purpose: 'service-brochure', serviceId: 'clinic-chatbot', contentType: 'application/pdf', size: 1 })).rejects.toThrow(/Only admins/);
-    const out = await service.createUpload(admin, { purpose: 'service-brochure', serviceId: 'clinic-chatbot', contentType: 'application/pdf', size: 50 * MB });
-    expect(out.key).toMatch(/^services\/clinic-chatbot\/brochures\/[a-z0-9]+\.pdf$/);
+    for (const [purpose, contentType] of [['service-video', 'video/mp4'], ['service-thumbnail', 'image/png'], ['service-brochure', 'application/pdf']]) {
+      await expect(service.createUpload(owner, { purpose, serviceId: 'clinic-chatbot', contentType, size: 1 })).rejects.toThrow(/Only admins/);
+    }
+    const ok: [string, string, number, RegExp][] = [
+      ['service-video', 'video/mp4', 1500 * MB, /^services\/clinic-chatbot\/videos\/[a-z0-9]+\.mp4$/],
+      ['service-video', 'video/quicktime', 10 * MB, /\/videos\/[a-z0-9]+\.mov$/],
+      ['service-video', 'video/x-ms-wmv', 10 * MB, /\/videos\/[a-z0-9]+\.wmv$/],
+      ['service-thumbnail', 'image/avif', 1 * MB, /^services\/clinic-chatbot\/images\/[a-z0-9]+\.avif$/],
+      ['service-thumbnail', 'image/bmp', 1 * MB, /\/images\/[a-z0-9]+\.bmp$/],
+      ['service-brochure', 'application/pdf', 150 * MB, /^services\/clinic-chatbot\/files\/[a-z0-9]+\.pdf$/],
+      ['service-brochure', 'application/vnd.openxmlformats-officedocument.presentationml.presentation', 5 * MB, /\/files\/[a-z0-9]+\.pptx$/],
+      // An image brochure still goes to files/ — the field decides, not the type.
+      ['service-brochure', 'image/jpeg', 5 * MB, /\/files\/[a-z0-9]+\.jpg$/],
+    ];
+    for (const [purpose, contentType, size, re] of ok) {
+      const out = await service.createUpload(admin, { purpose, serviceId: 'clinic-chatbot', contentType, size });
+      expect(out.key).toMatch(re);
+      expect(out.url).toContain(out.key);
+    }
+    const refused: [string, string][] = [
+      ['service-video', 'application/pdf'], ['service-video', 'image/png'],
+      ['service-thumbnail', 'video/mp4'], ['service-thumbnail', 'image/svg+xml'], ['service-thumbnail', 'image/heic'],
+      ['service-brochure', 'video/mp4'], ['service-brochure', 'text/html'],
+    ];
+    for (const [purpose, contentType] of refused) {
+      await expect(service.createUpload(admin, { purpose, serviceId: 'clinic-chatbot', contentType, size: 1 })).rejects.toThrow(/isn't allowed/);
+    }
+    await expect(service.createUpload(admin, { purpose: 'service-thumbnail', serviceId: 'clinic-chatbot', contentType: 'image/png', size: 26 * MB })).rejects.toThrow(/too large/);
   });
 
   it('service media: admin only, any media type, sorted into folders by kind', async () => {

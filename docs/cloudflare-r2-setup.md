@@ -206,8 +206,10 @@ Purposes today (`src/modules/uploads/uploads.service.ts`):
 | Purpose | Who | Bucket | Folder | Types |
 |---|---|---|---|---|
 | `chatbot-knowledge` | chatbot owner / admin | public | `chatbots/<id>/knowledge/` | photos + PDF |
-| `service-media` | admin | public | `services/<slug>/videos|audio|images|files/` | video (≤2 GB), audio (≤500 MB), images (≤25 MB), PDF/Office/CSV/TXT/ZIP (≤200 MB) |
-| `service-brochure` | admin | public | `services/<slug>/brochures/` | PDF + photos (older button; `service-media` replaces it) |
+| `service-video` | admin | public | `services/<slug>/videos/` | how-it-works video, any video format (≤2 GB) |
+| `service-thumbnail` | admin | public | `services/<slug>/images/` | thumbnail picture: JPG, PNG, WebP, AVIF, GIF, BMP (≤25 MB; HEIC/HEIF/TIFF converted to JPG in the browser, SVG refused) |
+| `service-brochure` | admin | public | `services/<slug>/files/` | brochure: PDF, Word, PowerPoint, Excel, OpenDocument, RTF, CSV, TXT, ZIP (≤200 MB) or an image (≤25 MB) |
+| `service-media` | admin | public | `services/<slug>/videos|audio|images|files/` (by file type) | older admin pages only, before 2026-11-30 |
 | `user-document` | the user / admin | private | `users/<id>/documents/` | PDF + photos |
 
 To add upload anywhere new: add a purpose there, then use the

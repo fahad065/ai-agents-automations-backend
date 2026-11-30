@@ -448,7 +448,7 @@ include: [service_id]                        -- BUNDLE ONLY. Read once at subscr
 content: {
   tagline(_ar), description(_ar), capabilities(_ar): []
   heroStats: [], featureCards: [], howItWorks: [], faq: []   -- each item carries optional _ar siblings (heroStats: label_ar, value_ar; featureCards/howItWorks: title_ar, description_ar; faq: question_ar, answer_ar). "featureCards" deliberately NOT named "features" — pricing.features[] (plan bullets) is a different shape
-  demoVideoUrl?, brochureUrl?                -- brochureUrl: downloadable PDF one-pager (hosted like demo videos)
+  demoVideoUrl?, brochureUrl?, thumbnailUrl?  -- uploaded files (public R2): how-it-works video → services/<slug>/videos/, brochure → files/, thumbnail picture → images/
 }
 seo: { metaTitle(_ar), metaDescription(_ar) }
 display: { icon, color, sortOrder, platforms: [] }   -- NOT named "config" (that name is used, differently, on userservices). platforms is DESCRIPTIVE only — never a customer's channel credentials (those live on userservices.config)

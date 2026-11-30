@@ -91,7 +91,28 @@ export const SERVICE_MEDIA_TYPES: Record<string, { ext: string; maxBytes: number
   'video/x-m4v': { ext: 'm4v', maxBytes: SERVICE_VIDEO_MAX, folder: 'videos' },
   'video/x-matroska': { ext: 'mkv', maxBytes: SERVICE_VIDEO_MAX, folder: 'videos' },
   'video/x-msvideo': { ext: 'avi', maxBytes: SERVICE_VIDEO_MAX, folder: 'videos' },
+  'video/3gpp': { ext: '3gp', maxBytes: SERVICE_VIDEO_MAX, folder: 'videos' },
+  'video/mpeg': { ext: 'mpg', maxBytes: SERVICE_VIDEO_MAX, folder: 'videos' },
+  'video/x-ms-wmv': { ext: 'wmv', maxBytes: SERVICE_VIDEO_MAX, folder: 'videos' },
+  'video/x-flv': { ext: 'flv', maxBytes: SERVICE_VIDEO_MAX, folder: 'videos' },
+  'application/rtf': { ext: 'rtf', maxBytes: SERVICE_DOC_MAX, folder: 'files' },
+  'application/vnd.oasis.opendocument.text': { ext: 'odt', maxBytes: SERVICE_DOC_MAX, folder: 'files' },
+  'application/vnd.oasis.opendocument.presentation': { ext: 'odp', maxBytes: SERVICE_DOC_MAX, folder: 'files' },
+  'application/vnd.oasis.opendocument.spreadsheet': { ext: 'ods', maxBytes: SERVICE_DOC_MAX, folder: 'files' },
 };
+
+// Owner decision (2026-11-30): the three files on a catalog service each have
+// their own upload, and the field decides the folder — not the file type:
+// how-it-works video → videos/, thumbnail → images/, brochure → files/.
+// Every format of that kind is accepted. Thumbnails: every photo format a
+// browser can show (HEIC/HEIF and TIFF are converted to JPG in the browser
+// first; SVG is refused because it can run scripts).
+const pick = (folder: string) =>
+  Object.fromEntries(Object.entries(SERVICE_MEDIA_TYPES).filter(([, t]) => t.folder === folder).map(([type, t]) => [type, { ext: t.ext, maxBytes: t.maxBytes }]));
+export const SERVICE_VIDEO_TYPES = pick('videos');
+export const SERVICE_THUMBNAIL_TYPES = pick('images');
+// A brochure is usually a PDF, but any document or a single image is fine.
+export const SERVICE_BROCHURE_TYPES = { ...pick('files'), ...pick('images') };
 
 export function requireAdmin(caller: UploadCaller) {
   if (!caller.isAdmin) throw new ForbiddenException('Only admins can upload this');

@@ -37,6 +37,7 @@ fi
 
 # 3. The "restaurant's own website" that embeds the widget.
 pkill -f "http.server 3500" 2>/dev/null; sleep 1
+mkdir -p "$E/site"
 (cd "$E/site" && nohup python3 -m http.server 3500 >/dev/null 2>&1 </dev/null &)
 
 # 4. Frontend must already be running on :3410 (see README).

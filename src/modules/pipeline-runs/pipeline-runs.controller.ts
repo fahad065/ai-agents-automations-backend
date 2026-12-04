@@ -91,36 +91,39 @@ import { Public } from '../auth/decorators/public.decorator';
       );
     }
   
-    // Update status — called by Python pipeline
+    // Progress from the Python job service (x-pipeline-secret). Completion
+    // and failure also notify the owner (email + dashboard notification).
     @Patch(':runId/status')
     @Public()
     @UseGuards(PipelineSecretGuard)
-    updateStatus(
+    async updateStatus(
       @Param('runId') runId: string,
       @Body() body: {
         status: string;
         currentStep?: number;
         stepLabel?: string;
         errorMessage?: string;
-        youtubeUrl?: string;
+        resultUrl?: string;
         title?: string;
         totalCost?: number;
-        cost?: number;
       }
     ) {
       if (body.status === 'completed' || body.status === 'complete') {
-        return this.service.complete(runId, {
-          youtubeUrl: body.youtubeUrl,
+        await this.service.complete(runId, {
+          resultUrl: body.resultUrl,
           title: body.title,
-          totalCost: body.totalCost ?? body.cost,  // ← accept both field names
+          totalCost: Number(body.totalCost) || 0,
         });
+        setImmediate(() => this.notifyRunFinished(runId, true));
+        return { ok: true };
       }
       if (body.status === 'failed') {
-        return this.service.fail(runId, body.errorMessage || 'Unknown error');
+        await this.service.fail(runId, body.errorMessage || 'Unknown error');
+        setImmediate(() => this.notifyRunFinished(runId, false, body.errorMessage));
+        return { ok: true };
       }
-      // Handle step progress updates from Python
       if (body.currentStep !== undefined) {
-        return this.service.updateStep(runId, body.currentStep, body.status);
+        return this.service.updateStep(runId, body.currentStep, 'running', body.stepLabel);
       }
       return this.service.updateStatus(runId, body.status as any);
     }
@@ -141,73 +144,45 @@ import { Public } from '../auth/decorators/public.decorator';
       return this.service.softDelete(runId, req.user._id.toString());
     }
 
-    @Post(':runId/notify-complete')
-    @Public()
-    @UseGuards(PipelineSecretGuard)
-    async notifyComplete(
-      @Param('runId') runId: string,
-      @Body() body: { userId: string; title: string; youtubeUrl: string },
-    ) {
-      // Return immediately — don't make Python wait
-      setImmediate(async () => {
-        try {
-          const user = await this.userModel.findById(body.userId).lean();
-          const run  = await this.service.findByRunId(runId);
-          if (user && run) {
-            await this.emailService.sendPipelineCompleteEmail(
-              { name: (user as any).name, email: (user as any).email },
-              {
-                title: body.title,
-                youtubeUrl: body.youtubeUrl,
-                moduleName: (run as any).moduleType || 'YouTube Agent',
-                cost: (run as any).totalCost,
-              }
-            );
-            await this.notificationsService.create({
-              userId: body.userId,
-              type: NotificationType.PIPELINE_COMPLETE,
-              title: 'Video uploaded successfully!',
-              message: `"${body.title}" is now live on YouTube`,
-              actionUrl: body.youtubeUrl,
-            });
-          }
-        } catch (e) {
-          console.error(`[notify-complete] ${e.message}`);
+    // Email + dashboard notification to the service's owner.
+    private async notifyRunFinished(runId: string, ok: boolean, error?: string) {
+      try {
+        const run: any = await this.service.findByRunId(runId);
+        if (!run) return;
+        const user: any = await this.userModel.findById(run.userId).lean();
+        if (!user) return;
+        let serviceName = run.moduleType || 'Your service';
+        if (run.agentId) {
+          const us: any = await this.userModel.db.model('UserService').findById(run.agentId).select('name').lean();
+          if (us?.name) serviceName = us.name;
         }
-      });
-      return { ok: true };  // ← return immediately
-    }
- 
-    @Post(':runId/notify-failed')
-    @Public()
-    @UseGuards(PipelineSecretGuard)
-    async notifyFailed(
-      @Param('runId') runId: string,
-      @Body() body: { userId: string; error: string },
-    ) {
-      setTimeout(async () => {
-        try {
-          const user = await this.userModel.findById(body.userId).lean();
-          const run  = await this.service.findByRunId(runId);
-          if (user) {
-            await this.emailService.sendPipelineFailedEmail(
-              { name: (user as any).name, email: (user as any).email },
-              {
-                moduleName: (run as any)?.moduleType || 'YouTube Agent',
-                errorMessage: body.error,
-              }
-            );
-            await this.notificationsService.create({
-              userId: body.userId,
-              type: NotificationType.PIPELINE_FAILED,
-              title: 'Pipeline failed',
-              message: body.error.slice(0, 100),
-            });
-          }
-        } catch (e) {
-          console.error(`[notify-failed] ${e.message}`);
+        if (ok) {
+          await this.emailService.sendPipelineCompleteEmail(
+            { name: user.name, email: user.email },
+            { title: run.title || serviceName, resultUrl: run.resultUrl, moduleName: serviceName, cost: run.totalCost },
+          );
+          await this.notificationsService.create({
+            userId: String(run.userId),
+            type: NotificationType.PIPELINE_COMPLETE,
+            title: `${serviceName} finished`,
+            message: run.title ? `"${run.title}" is done` : 'The run finished successfully',
+            actionUrl: run.resultUrl || '/dashboard/pipeline-logs',
+          });
+        } else {
+          await this.emailService.sendPipelineFailedEmail(
+            { name: user.name, email: user.email },
+            { moduleName: serviceName, errorMessage: error || 'Unknown error' },
+          );
+          await this.notificationsService.create({
+            userId: String(run.userId),
+            type: NotificationType.PIPELINE_FAILED,
+            title: `${serviceName} failed`,
+            message: (error || 'Unknown error').slice(0, 140),
+            actionUrl: '/dashboard/pipeline-logs',
+          });
         }
-      })
-      return { ok: true };
+      } catch (e: any) {
+        console.error(`[pipeline-runs] notify ${runId}: ${e?.message}`);
+      }
     }
   }

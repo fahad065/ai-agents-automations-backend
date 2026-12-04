@@ -7,6 +7,7 @@ import { PipelineRun, PipelineRunSchema } from '../pipeline-runs/schemas/pipelin
 import { PipelineRunsService } from '../pipeline-runs/pipeline-runs.service';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { Service, ServiceSchema } from '../services/schemas/service.schema';
+import { ApiKeysModule } from '../api-keys/api-keys.module';
 import { EmailModule } from '../email/email.module';
 
 // Agents/automations on userservices (the userservices models themselves come
@@ -19,6 +20,7 @@ import { EmailModule } from '../email/email.module';
       { name: Service.name, schema: ServiceSchema },
     ]),
     EmailModule,
+    ApiKeysModule,
   ],
   controllers: [PipelineServicesController],
   providers: [PipelineServicesService, PipelineServicesCron, PipelineRunsService],

@@ -172,34 +172,34 @@ export class EmailService {
 
   // ── 2. Pipeline Complete ──────────────────────────────────
   async sendPipelineCompleteEmail(user: { name: string; email: string }, data: {
-    title: string; youtubeUrl: string; moduleName: string; cost?: number; duration?: string;
+    title: string; resultUrl?: string; moduleName: string; cost?: number; duration?: string;
   }): Promise<void> {
     const html = this.base(`
       <div style="background:linear-gradient(135deg,rgba(34,197,94,0.1),rgba(34,197,94,0.05));padding:32px 36px 0;text-align:center;border-bottom:1px solid rgba(255,255,255,0.05);">
-        <div style="font-size:48px;margin-bottom:12px;">🎬</div>
-        <h1 style="color:#22c55e;font-size:22px;font-weight:700;margin:0 0 8px;">Video Uploaded Successfully!</h1>
+        <div style="font-size:48px;margin-bottom:12px;">✅</div>
+        <h1 style="color:#22c55e;font-size:22px;font-weight:700;margin:0 0 8px;">Run finished</h1>
         <p style="color:#737373;font-size:14px;margin:0 0 24px;">${data.moduleName} · ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
       </div>
       <div style="padding:28px 36px;">
         <div style="background:#1a1a1a;border:1px solid rgba(255,255,255,0.06);border-radius:12px;padding:20px;margin-bottom:24px;">
-          <p style="color:#737373;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;margin:0 0 6px;">Video Title</p>
+          <p style="color:#737373;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;margin:0 0 6px;">Result</p>
           <p style="color:#e5e5e5;font-size:16px;font-weight:600;margin:0;">"${data.title}"</p>
         </div>
         ${data.cost ? `<div style="margin-bottom:24px;display:flex;gap:12px;">
           <div style="flex:1;background:#1a1a1a;border:1px solid rgba(255,255,255,0.06);border-radius:10px;padding:14px;text-align:center;">
-            <p style="color:#737373;font-size:11px;margin:0 0 4px;">API Cost</p>
+            <p style="color:#737373;font-size:11px;margin:0 0 4px;">AI cost (billed by your provider)</p>
             <p style="color:#f59e0b;font-size:18px;font-weight:700;margin:0;">$${data.cost.toFixed(2)}</p>
           </div>
         </div>` : ''}
-        <div style="text-align:center;margin-bottom:16px;">
-          <a href="${data.youtubeUrl}" style="display:inline-block;background:#ef4444;color:white;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;">▶ Watch on YouTube</a>
-        </div>
+        ${data.resultUrl ? `<div style="text-align:center;margin-bottom:16px;">
+          <a href="${data.resultUrl}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;">Open the result →</a>
+        </div>` : ''}
         <div style="text-align:center;">
-          <a href="${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/pipeline-logs" style="color:#7c3aed;font-size:13px;text-decoration:none;">View pipeline logs →</a>
+          <a href="${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/pipeline-logs" style="color:#7c3aed;font-size:13px;text-decoration:none;">View run history →</a>
         </div>
       </div>
     `);
-    await this.send(user.email, `🎬 Your video is live: "${data.title}"`, html, this.adminEmail);
+    await this.send(user.email, `✅ ${data.moduleName} finished: "${data.title}"`, html, this.adminEmail);
   }
 
   // ── 3. Pipeline Failed ────────────────────────────────────
@@ -209,11 +209,11 @@ export class EmailService {
     const html = this.base(`
       <div style="background:linear-gradient(135deg,rgba(239,68,68,0.1),rgba(239,68,68,0.05));padding:32px 36px 24px;text-align:center;border-bottom:1px solid rgba(255,255,255,0.05);">
         <div style="font-size:48px;margin-bottom:12px;">❌</div>
-        <h1 style="color:#ef4444;font-size:22px;font-weight:700;margin:0 0 8px;">Pipeline Failed</h1>
+        <h1 style="color:#ef4444;font-size:22px;font-weight:700;margin:0 0 8px;">Run failed</h1>
         <p style="color:#737373;font-size:14px;margin:0;">${data.moduleName}${data.step ? ` · Failed at ${data.step}` : ''}</p>
       </div>
       <div style="padding:28px 36px;">
-        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 20px;">Hi ${user.name || 'there'}, your pipeline encountered an error and couldn't complete.</p>
+        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 20px;">Hi ${user.name || 'there'}, this run hit an error and couldn't finish.</p>
         <div style="background:#1a1a1a;border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:16px;margin-bottom:24px;">
           <p style="color:#737373;font-size:11px;text-transform:uppercase;margin:0 0 6px;">Error</p>
           <p style="color:#fca5a5;font-size:13px;font-family:monospace;margin:0;">${data.errorMessage.slice(0, 200)}</p>
@@ -223,7 +223,7 @@ export class EmailService {
         </div>
       </div>
     `);
-    await this.send(user.email, `❌ Pipeline failed — ${data.moduleName}`, html, this.adminEmail);
+    await this.send(user.email, `❌ Run failed — ${data.moduleName}`, html, this.adminEmail);
   }
 
   // ── 4. Trial Started ──────────────────────────────────────
@@ -304,105 +304,97 @@ export class EmailService {
     await this.send(user.email, `Your trial has ended — continue with ${data.moduleName}`, html, undefined, undefined, this.replyTo.billing);
   }
 
-  // ── Day 1 — API Keys reminder ─────────────────────────────
+  // ── Welcome sequence (day 1 / 3 / 7 after signup) ─────────
+  // Day 1 — add your own AI key (bring-your-own-key).
   async sendDay1Email(user: { name: string; email: string }): Promise<void> {
     const html = this.base(`
       <div style="padding:40px 36px;">
         <div style="font-size:48px;margin-bottom:12px;text-align:center;">🔑</div>
         <h1 style="color:#e5e5e5;font-size:22px;font-weight:700;margin:0 0 8px;text-align:center;">One step to get started</h1>
-        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;">Hi ${user.name || 'there'}, you signed up for LogicMate yesterday — great!</p>
-        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;">To run your first AI pipeline, you need to add your API keys. It takes less than 5 minutes:</p>
+        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;">Hi ${user.name || 'there'}, welcome to LogicMate!</p>
+        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;">Your chatbots, agents and automations run on your own AI account, so you only pay your AI provider for what you use — we never mark it up. Adding a key takes two minutes:</p>
         <div style="background:#1a1a1a;border:1px solid #333;border-radius:10px;padding:20px;margin:0 0 28px;">
-          <p style="color:#f59e0b;font-size:13px;font-weight:600;margin:0 0 12px;">🔑 Required API keys:</p>
           <p style="color:#a3a3a3;font-size:13px;line-height:1.8;margin:0;">
-            1. <strong style="color:#e5e5e5;">OpenAI API key</strong> — for script writing, voiceover and thumbnails<br/>
-            2. <strong style="color:#e5e5e5;">Atlas Cloud (Seedance) key</strong> — for AI video clip generation<br/>
-            3. <strong style="color:#e5e5e5;">YouTube OAuth</strong> — to auto-upload videos to your channel
+            Use one of: <strong style="color:#e5e5e5;">OpenAI</strong>, <strong style="color:#e5e5e5;">Anthropic (Claude)</strong> or <strong style="color:#e5e5e5;">Google Gemini</strong>.<br/>
+            Your key is stored encrypted and only used for your own services.
           </p>
         </div>
         <div style="text-align:center;">
-          <a href="${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/api-keys" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;">Add API Keys →</a>
+          <a href="${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/api-keys" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;">Add my AI key →</a>
         </div>
         <p style="color:#525252;font-size:12px;margin:20px 0 0;text-align:center;">Questions? Reply to this email — we respond within a few hours.</p>
       </div>
     `);
-    await this.send(user.email, `One step left to run your first AI pipeline`, html);
+    await this.send(user.email, `One step to get started with LogicMate`, html);
   }
 
-  // ── Day 3 — Step by step guide ────────────────────────────
+  // Day 3 — get the first service running.
   async sendDay3Email(user: { name: string; email: string }): Promise<void> {
     const html = this.base(`
       <div style="padding:40px 36px;">
         <div style="font-size:48px;margin-bottom:12px;text-align:center;">🚀</div>
-        <h1 style="color:#e5e5e5;font-size:22px;font-weight:700;margin:0 0 8px;text-align:center;">Your first AI video — step by step</h1>
-        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;">Hi ${user.name || 'there'}, here's exactly how to get your first AI-generated video live on YouTube tonight:</p>
+        <h1 style="color:#e5e5e5;font-size:22px;font-weight:700;margin:0 0 8px;text-align:center;">Your first service — step by step</h1>
+        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;">Hi ${user.name || 'there'}, here's how to get your first LogicMate service working for your business:</p>
         <div style="background:#1a1a1a;border:1px solid #333;border-radius:10px;padding:20px;margin:0 0 28px;">
           <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:16px;">
             <div style="width:24px;height:24px;border-radius:50%;background:#7c3aed;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;flex-shrink:0;">1</div>
             <div>
-              <p style="color:#e5e5e5;font-size:13px;font-weight:600;margin:0 0 4px;">Add your API keys</p>
-              <p style="color:#a3a3a3;font-size:12px;margin:0;">Settings → API Keys → Add OpenAI and Atlas Cloud keys</p>
+              <p style="color:#e5e5e5;font-size:13px;font-weight:600;margin:0 0 4px;">Add your AI key</p>
+              <p style="color:#a3a3a3;font-size:12px;margin:0;">API Keys → add your OpenAI, Claude or Gemini key</p>
             </div>
           </div>
           <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:16px;">
             <div style="width:24px;height:24px;border-radius:50%;background:#7c3aed;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;flex-shrink:0;">2</div>
             <div>
-              <p style="color:#e5e5e5;font-size:13px;font-weight:600;margin:0 0 4px;">Add YouTube Agent</p>
-              <p style="color:#a3a3a3;font-size:12px;margin:0;">My Modules → Add Module → YouTube Agent → Connect YouTube</p>
+              <p style="color:#e5e5e5;font-size:13px;font-weight:600;margin:0 0 4px;">Pick a service</p>
+              <p style="color:#a3a3a3;font-size:12px;margin:0;">Browse Services → choose a chatbot for your industry (every one starts with a 30-day free trial)</p>
             </div>
           </div>
           <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:16px;">
             <div style="width:24px;height:24px;border-radius:50%;background:#7c3aed;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;flex-shrink:0;">3</div>
             <div>
-              <p style="color:#e5e5e5;font-size:13px;font-weight:600;margin:0 0 4px;">Enter your niche</p>
-              <p style="color:#a3a3a3;font-size:12px;margin:0;">e.g. "dark psychology", "personal finance UAE", "fitness motivation"</p>
+              <p style="color:#e5e5e5;font-size:13px;font-weight:600;margin:0 0 4px;">Add what it should know</p>
+              <p style="color:#a3a3a3;font-size:12px;margin:0;">Your services, prices, opening hours and common questions — or ask our team to do it for you</p>
             </div>
           </div>
-          <div style="display:flex;align-items:flex-start;gap:12px;">
+          <div style="display:flex;align-items:flex-start;gap:12px;margin-bottom:16px;">
             <div style="width:24px;height:24px;border-radius:50%;background:#22c55e;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;flex-shrink:0;">4</div>
             <div>
-              <p style="color:#e5e5e5;font-size:13px;font-weight:600;margin:0 0 4px;">Click Run Now</p>
-              <p style="color:#a3a3a3;font-size:12px;margin:0;">Your first video uploads in 20-40 minutes. Cost: ~$3-5</p>
+              <p style="color:#e5e5e5;font-size:13px;font-weight:600;margin:0 0 4px;">Go live</p>
+              <p style="color:#a3a3a3;font-size:12px;margin:0;">Paste one line of code on your website and your assistant starts answering customers</p>
             </div>
           </div>
         </div>
         <div style="text-align:center;">
-          <a href="${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/modules" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;">Get Started Now →</a>
+          <a href="${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/services" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;">Browse services →</a>
         </div>
       </div>
     `);
-    await this.send(user.email, `Your first AI video — here's exactly how`, html);
+    await this.send(user.email, `Your first LogicMate service — here's exactly how`, html);
   }
 
-  // ── Day 7 — YouTube growth tips ──────────────────────────
+  // Day 7 — tips.
   async sendDay7Email(user: { name: string; email: string }): Promise<void> {
     const html = this.base(`
       <div style="padding:40px 36px;">
         <div style="font-size:48px;margin-bottom:12px;text-align:center;">📈</div>
-        <h1 style="color:#e5e5e5;font-size:22px;font-weight:700;margin:0 0 8px;text-align:center;">5 tips to grow your AI YouTube channel</h1>
-        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;">Hi ${user.name || 'there'}, you've been on LogicMate for a week. Here are 5 tips from our experience running AI YouTube channels:</p>
+        <h1 style="color:#e5e5e5;font-size:22px;font-weight:700;margin:0 0 8px;text-align:center;">5 tips to get more from LogicMate</h1>
+        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;">Hi ${user.name || 'there'}, you've been with us for a week. Here's what makes the biggest difference:</p>
         <div style="background:#1a1a1a;border:1px solid #333;border-radius:10px;padding:20px;margin:0 0 28px;">
-          <p style="color:#a78bfa;font-size:13px;font-weight:600;margin:0 0 16px;">💡 Top 5 growth tips:</p>
           <p style="color:#a3a3a3;font-size:13px;line-height:2;margin:0;">
-            1. <strong style="color:#e5e5e5;">Pick a specific niche</strong> — "dark psychology" beats "psychology" every time<br/>
-            2. <strong style="color:#e5e5e5;">Upload daily</strong> — consistency is the #1 growth factor on YouTube<br/>
-            3. <strong style="color:#e5e5e5;">Check your Shorts</strong> — 3 Shorts upload with every video, promote them too<br/>
-            4. <strong style="color:#e5e5e5;">Watch your CTR</strong> — if below 4%, try a different niche prompt<br/>
-            5. <strong style="color:#e5e5e5;">Be patient</strong> — most channels see real growth after 60-90 days of daily uploads
-          </p>
-        </div>
-        <div style="background:#0d1a0d;border:1px solid #1a3a1a;border-radius:10px;padding:16px;margin:0 0 28px;">
-          <p style="color:#22c55e;font-size:13px;font-weight:600;margin:0 0 8px;">📊 Real results from Knowledge Truth (runs on LogicMate):</p>
-          <p style="color:#a3a3a3;font-size:13px;line-height:1.8;margin:0;">
-            Cost per video: ~$3-5 · Daily uploads · 20+ videos generated
+            1. <strong style="color:#e5e5e5;">Answer the questions customers really ask</strong> — check your conversations weekly and add what's missing<br/>
+            2. <strong style="color:#e5e5e5;">Keep prices and hours current</strong> — edits go live instantly<br/>
+            3. <strong style="color:#e5e5e5;">Turn on hand-off</strong> — anything the assistant can't answer reaches your team<br/>
+            4. <strong style="color:#e5e5e5;">Reply to leads fast</strong> — every new contact lands in your inbox with a one-tap WhatsApp button<br/>
+            5. <strong style="color:#e5e5e5;">Add WhatsApp and Instagram</strong> — on the Pro plan, where most customers message you
           </p>
         </div>
         <div style="text-align:center;">
-          <a href="${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;">View my dashboard →</a>
+          <a href="${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:14px 32px;border-radius:10px;font-weight:600;font-size:15px;">Open my dashboard →</a>
         </div>
       </div>
     `);
-    await this.send(user.email, `5 tips to grow your AI YouTube channel faster`, html);
+    await this.send(user.email, `5 tips to get more from LogicMate`, html);
   }
 
   // ── 7. Password Reset ─────────────────────────────────────

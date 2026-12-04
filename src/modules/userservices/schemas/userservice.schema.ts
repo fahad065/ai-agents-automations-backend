@@ -383,15 +383,6 @@ export class PipelineConfig {
   @Prop({ default: false })
   useCustomPrompt: boolean;
 
-  @Prop()
-  youtubeChannelId?: string;
-
-  @Prop({ default: 'auto' })
-  videoModel: string;
-
-  @Prop({ enum: ['own_keys', 'platform_keys'], default: 'own_keys' })
-  apiKeyMode: string;
-
   // Run bookkeeping. lastRunAt also serves as the cron's once-a-day claim.
   @Prop()
   lastRunAt?: Date;

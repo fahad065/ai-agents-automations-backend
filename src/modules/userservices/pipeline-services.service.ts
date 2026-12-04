@@ -1,8 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { ConfigService } from '@nestjs/config';
 import { Model, Types } from 'mongoose';
-import * as CryptoJS from 'crypto-js';
 import axios from 'axios';
 import * as Sentry from '@sentry/nestjs';
 import {
@@ -16,6 +15,7 @@ import { PipelineRunsService } from '../pipeline-runs/pipeline-runs.service';
 import { EmailService } from '../email/email.service';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { ApiKeysService } from '../api-keys/api-keys.service';
 import { ActivityAction, ActorRole } from '../activity-logs/schemas/activity-log.schema';
 
 // Agents and automations a customer subscribed to — `userservices` rows of
@@ -40,6 +40,7 @@ export class PipelineServicesService {
     private readonly pipelineRunsService: PipelineRunsService,
     private readonly emailService: EmailService,
     private readonly activityLogsService: ActivityLogsService,
+    private readonly apiKeysService: ApiKeysService,
   ) {}
 
   private ownFilter(id: string, userId: string) {
@@ -53,7 +54,7 @@ export class PipelineServicesService {
   // type and pipeline come from the catalog entry, not the request body.
   async subscribe(userId: string, data: {
     moduleId?: string; serviceId?: string; name?: string; niche?: string;
-    apiKeyMode?: string; scheduleFrequency?: string; scheduleTime?: string;
+    scheduleFrequency?: string; scheduleTime?: string;
   }) {
     const serviceId = data.serviceId || data.moduleId;
     if (!serviceId || !Types.ObjectId.isValid(serviceId)) throw new BadRequestException('Choose a service to subscribe to.');
@@ -84,7 +85,6 @@ export class PipelineServicesService {
         pipelineCategory: service.pipeline?.pipelineCategory || 'standalone',
         nicheSlug: service.nicheSlug,
         niche: data.niche?.trim() || undefined,
-        apiKeyMode: data.apiKeyMode === 'platform_keys' ? 'platform_keys' : 'own_keys',
         schedule: { frequency, time: data.scheduleTime || '08:00', days: ['1'] },
       },
     });
@@ -256,6 +256,10 @@ export class PipelineServicesService {
     );
   }
 
+  // Hands one run to the Python job service. The customer's own keys for
+  // the providers the catalog service lists in Required API Keys are
+  // decrypted here and sent with the job (bring-your-own-key — the Python
+  // service holds none). Both directions are signed with PIPELINE_SECRET.
   async runPipeline(id: string, userId: string): Promise<any> {
     const row: any = await this.model.findOne(this.ownFilter(id, userId)).lean();
     if (!row) throw new NotFoundException('Service not found');
@@ -264,67 +268,65 @@ export class PipelineServicesService {
         ? 'Your trial has ended — renew to keep running this service.'
         : `This service is ${row.status} — it can't run.`);
     }
-    const c = row.config || {};
-    const pythonUrl = process.env.PYTHON_SERVICE_URL || 'https://pipeline.logicmate.io';
-    const runId = `${c.pipelineType}_${userId.slice(-8)}_${Date.now()}`;
-
-    try {
-      await this.pipelineRunsService.create({
-        userId, runId, moduleType: c.pipelineType, niche: c.niche || 'general', agentId: id,
-      });
-    } catch (e) {
-      console.error(`[Pipeline] Failed to create run record: ${e.message}`);
+    const secret = this.config.get<string>('PIPELINE_SECRET');
+    const pythonUrl = this.config.get<string>('PYTHON_SERVICE_URL');
+    if (!secret || !pythonUrl) {
+      throw new ServiceUnavailableException('Agents and automations are not switched on yet — please try again later.');
     }
+    const c = row.config || {};
+    const ownerId = String(row.userId);
 
-    // `user_module_id` keeps its name: the Python service sends it back to
-    // /userservices/:id/record-run.
-    const payload: any = {
-      pipeline_type: c.pipelineType,
-      user_id: userId,
-      niche: c.niche || 'general',
-      user_module_id: id,
-      run_id: runId,
-      custom_prompt: c.customPrompt || null,
-      use_custom_prompt: !!c.useCustomPrompt,
-    };
-
-    if (c.pipelineType === 'instagram') {
+    const service: any = row.serviceId
+      ? await this.serviceModel.findById(row.serviceId).select('pipeline.requiredApiKeys').lean()
+      : null;
+    const providers: string[] = [...new Set<string>(service?.pipeline?.requiredApiKeys || [])];
+    const keys: Record<string, string> = {};
+    const missing: string[] = [];
+    for (const provider of providers) {
       try {
-        const ApiKeyModel = this.model.db.model('ApiKey');
-        const igKey: any = await ApiKeyModel
-          .findOne({ userId: new Types.ObjectId(userId), provider: 'instagram_oauth', status: 'active' })
-          .select('+encryptedKey');
-        if (!igKey) throw new BadRequestException('Instagram not connected — connect your account from My Services.');
-        const bytes = CryptoJS.AES.decrypt(igKey.encryptedKey, this.config.get<string>('ENCRYPTION_KEY') || '');
-        const tokenData = JSON.parse(bytes.toString(CryptoJS.enc.Utf8));
-        if (tokenData.expiry_date < Date.now()) {
-          throw new BadRequestException('Instagram token expired — reconnect your account from My Services.');
-        }
-        payload.instagram_account_id = tokenData.account_id || '';
-        payload.instagram_access_token = tokenData.access_token || '';
-      } catch (err) {
-        if (err instanceof BadRequestException) throw err;
-        throw new BadRequestException('Failed to load Instagram credentials — please reconnect your account');
+        keys[provider] = await this.apiKeysService.getDecryptedKey(ownerId, provider);
+      } catch {
+        missing.push(provider);
       }
     }
-    if (c.pipelineType === 'youtube') {
-      payload.youtube_channel_id = c.youtubeChannelId || '';
-      payload.video_model = c.videoModel || 'auto';
+    if (missing.length) {
+      throw new BadRequestException(`Add your ${missing.join(', ')} key${missing.length > 1 ? 's' : ''} under API Keys to run this.`);
+    }
+
+    const runId = `${c.pipelineType}_${ownerId.slice(-8)}_${Date.now()}`;
+    await this.pipelineRunsService.create({
+      userId: ownerId, runId, moduleType: c.pipelineType, niche: c.niche, agentId: id,
+    });
+
+    const payload = {
+      job_type: c.pipelineType,
+      run_id: runId,
+      user_id: ownerId,
+      userservice_id: id,
+      settings: {
+        niche: c.niche || null,
+        niche_slug: c.nicheSlug || null,
+        custom_prompt: c.useCustomPrompt ? c.customPrompt || null : null,
+        enabled_components: c.enabledComponents || [],
+      },
+      keys,
+    };
+
+    try {
+      // Python accepts the job at once (202) and reports progress back.
+      await axios.post(`${pythonUrl.replace(/\/+$/, '')}/jobs/run`, payload, {
+        headers: { 'Content-Type': 'application/json', 'x-pipeline-secret': secret },
+        timeout: 15000,
+      });
+    } catch (err: any) {
+      const reason = err?.response?.data?.detail || err?.message || 'The job service did not answer';
+      await this.pipelineRunsService.fail(runId, `Couldn't start: ${reason}`);
+      Sentry.captureException(err, { tags: { tenantUserId: ownerId, userServiceId: id, runId, jobType: c.pipelineType } });
+      throw new ServiceUnavailableException(`Couldn't start this run: ${reason}`);
     }
 
     await this.model.updateOne({ _id: id }, { $set: { 'config.lastRunAt': new Date() }, $inc: { 'config.totalRuns': 1 } });
-
-    // Fire and forget — a pipeline takes 15-25 minutes.
-    axios.post(`${pythonUrl}/pipeline/run`, payload, { headers: { 'Content-Type': 'application/json' }, timeout: 0 })
-      .then((res) => console.log(`[Pipeline] Started: ${runId}`, res.data))
-      .catch((err) => {
-        if (err.code !== 'ECONNABORTED') {
-          console.error(`[Pipeline] Error: ${err.message}`);
-          Sentry.captureException(err, { tags: { tenantUserId: userId, userServiceId: id, runId, pipelineType: c.pipelineType } });
-        }
-      });
-
-    return { success: true, runId, message: 'Pipeline started. You will be notified when complete.' };
+    return { success: true, runId, message: 'Started. You will be notified when it finishes.' };
   }
 
   async getLatestRunStatus(id: string, userId: string): Promise<any> {
@@ -447,53 +449,6 @@ export class PipelineServicesService {
       count: views.length,
       totalRuns: runs.length,
     };
-  }
-
-  // ── Atlas video models (YouTube/Instagram agents) ─────────
-
-  async getAtlasModels(pipelineType = 'youtube') {
-    const ATLAS_API_KEY = process.env.ATLAS_API_KEY || '';
-    const categoryMap: Record<string, string[]> = {
-      youtube: ['TEXT-TO-VIDEO'],
-      instagram: ['TEXT-TO-VIDEO'],
-      podcast: ['TEXT-TO-AUDIO'],
-      realestate: ['TEXT-TO-VIDEO', 'IMAGE-TO-VIDEO'],
-      marketing: ['TEXT-TO-VIDEO', 'TEXT-TO-IMAGE'],
-    };
-    const categories = categoryMap[pipelineType] || ['TEXT-TO-VIDEO'];
-    const autoOption = {
-      id: 'auto', name: 'Auto (Recommended)', provider: 'LogicMate', pricePerClip: null,
-      desc: 'Best model selected automatically based on quality & cost', tags: [],
-    };
-    try {
-      const response = await axios.get('https://api.atlascloud.ai/api/v1/models', {
-        headers: { Authorization: `Bearer ${ATLAS_API_KEY}` }, timeout: 8000,
-      });
-      const models = (response.data?.data || [])
-        .filter((m: any) => m.categories?.some((c: string) => categories.includes(c))
-          && m.price?.actual?.base_price && m.display_console === true && m.type === 'Video')
-        .map((m: any) => ({
-          id: m.model, name: m.displayName, provider: m.organization,
-          pricePerClip: parseFloat(m.price.actual.base_price),
-          desc: m.profile?.slice(0, 80) || `${m.organization} video model`,
-          tags: m.tags || [], logo: m.logo || null,
-        }))
-        .sort((a: any, b: any) => a.pricePerClip - b.pricePerClip)
-        .filter((m: any) => m.id.includes('text-to-video'))
-        .slice(0, 8);
-      return { models: [autoOption, ...models], source: 'live' };
-    } catch (e) {
-      console.error(`[AtlasModels] Failed to fetch live models: ${e.message}`);
-      return {
-        source: 'fallback',
-        models: [
-          autoOption,
-          { id: 'alibaba/wan-2.6/text-to-video', name: 'Wan 2.6', provider: 'Alibaba', pricePerClip: 0.35, desc: 'Cost-effective, great cinematic quality', tags: ['TEXT-TO-VIDEO'] },
-          { id: 'bytedance/seedance-2.0-fast/text-to-video', name: 'Seedance 2.0 Fast', provider: 'ByteDance', pricePerClip: 0.78, desc: 'High quality, faster generation', tags: ['TEXT-TO-VIDEO'] },
-          { id: 'bytedance/seedance-2.0/text-to-video', name: 'Seedance 2.0', provider: 'ByteDance', pricePerClip: 0.97, desc: 'Best quality, premium', tags: ['TEXT-TO-VIDEO'] },
-        ],
-      };
-    }
   }
 
   assertAdmin(role: string) {

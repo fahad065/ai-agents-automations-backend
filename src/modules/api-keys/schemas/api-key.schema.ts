@@ -14,8 +14,6 @@ export type ApiKeyDocument = ApiKey & Document;
 // whitelist.
 export enum ApiKeyProvider {
   ATLAS_SEEDANCE = 'atlas_seedance',
-  YOUTUBE_DATA = 'youtube_data',
-  YOUTUBE_OAUTH = 'youtube_oauth',
   OPENAI = 'openai',
   // Chat-completion-capable alongside OpenAI — see ai-provider.util.ts for
   // the actual request/response adapters per provider. Anthropic has no
@@ -28,7 +26,6 @@ export enum ApiKeyProvider {
   CANVA = 'canva',
   BUFFER = 'buffer',
   OLLAMA = 'ollama',
-  INSTAGRAM_OAUTH = 'instagram_oauth',
 }
 
 export enum ApiKeyStatus {

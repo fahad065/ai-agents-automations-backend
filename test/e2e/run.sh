@@ -26,6 +26,15 @@ pkill -f "dist/main" 2>/dev/null; sleep 1
 (cd "$BACKEND" && nohup env $(grep -v '^#' "$E/e2e.env" | xargs) node -r "$E/fake-net.cjs" dist/main.js > "$E/backend.log" 2>&1 </dev/null &)
 for i in $(seq 1 40); do curl -s localhost:4000/health >/dev/null && break; sleep 1; done
 
+# 2b. Python job service (agent suite): same PIPELINE_SECRET as e2e.env.
+if [ "$SUITE" = "agent" ]; then
+  PY="$(cd "$BACKEND/../logicmate-python-services" && pwd)"
+  pkill -f "uvicorn main:app --port 8001" 2>/dev/null; sleep 0.5
+  (cd "$PY" && nohup env PIPELINE_SECRET=e2e-pipeline-secret BACKEND_API_URL=http://localhost:4000/api/v1 \
+    "${PYTHON_BIN:-python3}" -m uvicorn main:app --port 8001 > "$E/python.log" 2>&1 </dev/null &)
+  for i in $(seq 1 30); do curl -s localhost:8001/health >/dev/null && break; sleep 1; done
+fi
+
 # 3. The "restaurant's own website" that embeds the widget.
 pkill -f "http.server 3500" 2>/dev/null; sleep 1
 (cd "$E/site" && nohup python3 -m http.server 3500 >/dev/null 2>&1 </dev/null &)

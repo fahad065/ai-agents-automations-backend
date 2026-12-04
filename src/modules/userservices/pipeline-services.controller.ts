@@ -2,7 +2,7 @@ import {
   Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UnauthorizedException, UseGuards,
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PipelineSecretGuard } from '../auth/guards/pipeline-secret.guard';
+import { PipelineSecretGuard, secretMatches } from '../auth/guards/pipeline-secret.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { PipelineServicesService } from './pipeline-services.service';
 
@@ -43,11 +43,6 @@ export class PipelineServicesController {
     return this.service.findAll({ ...opts, userId, limit: limit ? parseInt(limit) : 10 });
   }
 
-  @Get('atlas-models')
-  atlasModels(@Query('type') type?: string) {
-    return this.service.getAtlasModels(type || 'youtube');
-  }
-
   @Patch(':id/record-run')
   @Public()
   @UseGuards(PipelineSecretGuard)
@@ -55,10 +50,13 @@ export class PipelineServicesController {
     return this.service.recordRun(id, body.cost || 0);
   }
 
+  // Manual "run everything that's due now" (the backend's own every-minute
+  // cron already does this). Needs an admin login AND the CRON_SECRET; with
+  // no CRON_SECRET set it is switched off.
   @Post('cron/trigger')
-  async cronTrigger(@Body() body: { secret: string }) {
-    const cronSecret = process.env.CRON_SECRET || 'logicmate-cron-secret';
-    if (body.secret !== cronSecret) throw new UnauthorizedException('Invalid cron secret');
+  async cronTrigger(@Req() req: any, @Body() body: { secret: string }) {
+    this.service.assertAdmin(req.user?.role);
+    if (!secretMatches(body?.secret, process.env.CRON_SECRET)) throw new UnauthorizedException('Invalid cron secret');
     return this.service.runScheduledServices();
   }
 

@@ -18,16 +18,14 @@ export class PipelineRunsService {
     moduleType?: string;
     runId: string;
     niche?: string;
-    folderPath?: string;
   }): Promise<PipelineRunDocument> {
     const run = await this.runModel.create({
       userId: new Types.ObjectId(data.userId),
       agentId: data.agentId ? new Types.ObjectId(data.agentId) : undefined,
-      moduleType: data.moduleType || 'youtube',
+      moduleType: data.moduleType,
       runId: data.runId,
       status: PipelineRunStatus.RUNNING,
       niche: data.niche,
-      folderPath: data.folderPath,
       startedAt: new Date(),
     });
     return run;
@@ -59,11 +57,12 @@ export class PipelineRunsService {
 
   // ── Update step ───────────────────────────────────────────────────────────
 
-  async updateStep(runId: string, step: number, status?: string): Promise<void> {
+  async updateStep(runId: string, step: number, status?: string, label?: string): Promise<void> {
     await this.runModel.findOneAndUpdate(
       { runId },
       {
         currentStep: step,
+        ...(label && { currentStepLabel: label.slice(0, 200) }),
         ...(status && { status }),
       }
     );
@@ -102,26 +101,10 @@ export class PipelineRunsService {
     );
   }
 
-  // ── Update folder path (set when folder is created) ──────────────────────
-
-  async setFolderPath(runId: string, folderPath: string): Promise<void> {
-    await this.runModel.findOneAndUpdate({ runId }, { folderPath });
-  }
-
-  // ── Update clips count (for resume without rebilling) ────────────────────
-
-  async updateClips(runId: string, count: number, paths: string[]): Promise<void> {
-    await this.runModel.findOneAndUpdate(
-      { runId },
-      { clipsGenerated: count, clipPaths: paths }
-    );
-  }
-
   // ── Complete run ──────────────────────────────────────────────────────────
 
   async complete(runId: string, data: {
-    youtubeUrl?: string;
-    shortsUrls?: string[];
+    resultUrl?: string;
     totalCost?: number;
     title?: string;
   }): Promise<void> {
@@ -171,7 +154,7 @@ export class PipelineRunsService {
         .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .select('-logs -clipPaths') // exclude large fields from list
+        .select('-logs') // exclude large fields from list
         .lean(),
       this.runModel.countDocuments(filter),
     ]);
@@ -215,7 +198,7 @@ export class PipelineRunsService {
       })
       .sort({ createdAt: -1 })
       .limit(limit)
-      .select('runId status moduleType title youtubeUrl totalCost startedAt completedAt currentStep totalSteps')
+      .select('runId status moduleType title resultUrl totalCost startedAt completedAt currentStep currentStepLabel totalSteps')
       .lean() as any;
   }
 

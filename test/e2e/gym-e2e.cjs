@@ -217,6 +217,7 @@ async function openTab(page, label) {
     const embed = await api(token, 'GET', `/chatbots/${botId}/embed-code`);
     const snippet = embed.data.embedCode || embed.data.code || embed.data.snippet || embed.data;
     ok('embed code points at real frontend + backend', typeof snippet === 'string' && snippet.includes(`${FE}/chatbot-widget.js`) && snippet.includes('localhost:4000/api/v1'));
+    fs.mkdirSync(path.join(E, 'site'), { recursive: true });
     fs.writeFileSync(path.join(E, 'site', 'index.html'), `<!doctype html><html><head><meta charset="utf-8"><title>IronFit Gym</title></head><body><h1>IronFit Gym — train with us</h1>${snippet}</body></html>`);
     await guest.goto(`${SITE}/index.html`, { waitUntil: 'networkidle' });
     await guest.locator('.lm-cb-bubble').first().click();

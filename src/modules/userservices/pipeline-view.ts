@@ -13,8 +13,6 @@ export const PIPELINE_FIELD_PATHS: Record<string, string> = {
   scheduleDays: 'config.schedule.days',
   customPrompt: 'config.customPrompt',
   useCustomPrompt: 'config.useCustomPrompt',
-  youtubeChannelId: 'config.youtubeChannelId',
-  videoModel: 'config.videoModel',
   enabledComponents: 'config.enabledComponents',
 };
 
@@ -65,9 +63,6 @@ export function toPipelineView(row: any) {
     scheduleDays: c.schedule?.days || ['1'],
     customPrompt: c.customPrompt,
     useCustomPrompt: !!c.useCustomPrompt,
-    youtubeChannelId: c.youtubeChannelId,
-    videoModel: c.videoModel || 'auto',
-    apiKeyMode: c.apiKeyMode || 'own_keys',
     totalRuns: c.totalRuns || 0,
     totalCost: c.totalCost || 0,
     lastRunAt: c.lastRunAt,

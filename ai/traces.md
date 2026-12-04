@@ -11,6 +11,18 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-04 — Agents/automations start from scratch; Python job service; secrets fail closed
+
+Owner decisions: quick event-driven automation steps run in this backend, heavy work in the Python service (rebuilt as a job service — see its CLAUDE.md); remove all YouTube and Instagram agent code from backend and Python; build new agents/automations from scratch.
+
+- **Removed:** YouTube + Instagram account connect (`auth/youtube/*`, `auth/instagram/*`, token helpers), `youtube_data`/`youtube_oauth`/`instagram_oauth` key providers, `GET /userservices/atlas-models` (it called Atlas with a platform `ATLAS_API_KEY` — a BYOK breach), `config.youtubeChannelId`/`videoModel`/`apiKeyMode` (the `platform_keys` option), YouTube-only run fields (`youtubeUrl`, `shortsUrls`, `folderPath`, clip/thumbnail/video paths, the `PipelineModuleType` enum), the YouTube-worded notify endpoints and notification helpers, and every dummy agent/automation seed (empty databases only). Existing documents keep any old fields; nothing was migrated (rules.md #13).
+- **Run contract:** `POST /userservices/:id/run` sends the owner's keys for the service's Required API Keys to Python `POST /jobs/run` with `x-pipeline-secret`; Python reports steps (with labels), logs, completion (`resultUrl`, cost) or failure; completion/failure emails + notifies the owner. Missing key → 400 before any run is created.
+- **Secrets:** `PipelineSecretGuard` no longer falls back to a value written in the repo (constant-time compare; unset → refused). `cron/trigger` needs an admin login plus `CRON_SECRET`; unset → off.
+- **Welcome emails** (day 1/3/7) rewritten — they told every new user to add the YouTube agent.
+- **Tests:** unit 118/118; `test/e2e/run.sh agent` now creates a "Self-test Agent" and starts the real Python service — 44/44 (BYOK gate, Python round trip, notifications, secret checks).
+
+---
+
 ## 2026-11-30 — Service thumbnail + one upload per service file
 
 - Owner: a service has three uploads — how-it-works video, thumbnail and brochure — and the field decides the folder: `services/<slug>/videos/`, `images/`, `files/`.

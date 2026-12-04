@@ -30,6 +30,8 @@ npm run build
 npm run build && npx next start -p 3410
 # backend repo
 bash test/e2e/run.sh restaurant   # or: gym, clinic, agent
+# agent also starts the Python job service from ../logicmate-python-services
+# (PYTHON_BIN=<python with its requirements installed>, default python3)
 ```
 
 `run.sh` starts MongoDB in Docker if needed, wipes `lm_e2e`, starts the

@@ -1,6 +1,9 @@
-// End-to-end: an AI agent (YouTube Agent) as a `userservices` row, against
-// the REAL backend + frontend + MongoDB. The Python pipeline service is not
-// running here — starting a run only checks what NestJS records and sends.
+// End-to-end: an AI agent as a `userservices` row, against the REAL backend +
+// frontend + MongoDB + Python job service (run.sh starts it for this suite).
+// The agent is a "Self-test Agent" catalog entry whose pipeline type is the
+// Python `selftest` job — no AI calls, it proves the whole run round trip:
+// backend → Python (shared secret, customer's keys) → progress + completion
+// back to the backend → owner notified.
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -44,6 +47,16 @@ async function login(page, who) {
   for (const u of [OWNER, ADMIN]) await api(null, 'POST', '/auth/register', u);
   mongo(`db.users.updateMany({email:{$in:["${OWNER.email}","${ADMIN.email}"]}},{$set:{"auth.isEmailVerified":true}})`);
   mongo(`db.users.updateOne({email:"${ADMIN.email}"},{$set:{role:"admin"}})`);
+  // Agents are added by hand in the Service Catalog — create one as admin.
+  const adminTok = (await api(null, 'POST', '/auth/login', { email: ADMIN.email, password: ADMIN.password })).data.accessToken;
+  const created = await api(adminTok, 'POST', '/services', {
+    name: 'Self-test Agent', slug: 'selftest-agent', type: 'agent', status: 'active', nicheSlug: 'internal_copilot',
+    content: { tagline: 'Checks the job service', description: 'Runs the Python self-test job.' },
+    display: { icon: '🧪', color: '#7c3aed' },
+    pipeline: { pipelineType: 'selftest', pipelineCategory: 'standalone', requiredApiKeys: ['openai'] },
+    pricing: { monthly: 29, annual: 23, features: ['One self-test'] },
+  });
+  if (created.status !== 201) console.log('could not create the agent service', created.status, JSON.stringify(created.data));
 
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
@@ -59,8 +72,8 @@ async function login(page, who) {
     await page.getByRole('link', { name: 'Browse Services' }).first().click();
     await page.waitForURL(/\/dashboard\/services/);
     await page.waitForTimeout(800);
-    const card = page.locator('[data-testid="service-card"]', { hasText: 'Youtube Agent' });
-    ok('YouTube Agent listed in Browse Services', (await card.count()) === 1);
+    const card = page.locator('[data-testid="service-card"]', { hasText: 'Self-test Agent' });
+    ok('Self-test Agent listed in Browse Services', (await card.count()) === 1);
     await card.getByRole('button', { name: 'Start free trial' }).click();
     const dlg = page.getByRole('dialog');
     await dlg.getByRole('button', { name: /Set Up Service/ }).click();
@@ -70,16 +83,16 @@ async function login(page, who) {
     await page.waitForURL(/\/dashboard\/modules/, { timeout: 15000 });
     const r = JSON.parse(mongo(`JSON.stringify(db.userservices.findOne({type:"agent"}))`));
     id = String(r._id);
-    const svc = mongo('db.services.findOne({slug:"youtube-agent"})._id.toString()');
-    ok('stored in userservices as an agent linked to the YouTube Agent service', r.type === 'agent' && String(r.serviceId) === svc, `${r.type} ${r.serviceId}`);
+    const svc = mongo('db.services.findOne({slug:"selftest-agent"})._id.toString()');
+    ok('stored in userservices as an agent linked to its catalog service', r.type === 'agent' && String(r.serviceId) === svc, `${r.type} ${r.serviceId}`);
     ok('30-day trial, basic plan priced from the catalog', r.status === 'trial' && Math.round((new Date(r.trialEndDate) - Date.now()) / 864e5) === 30 && r.plan.tier === 'basic' && r.plan.monthlyFee > 0, `fee=${r.plan.monthlyFee}`);
-    ok('pipeline settings in config', r.config.pipelineType === 'youtube' && r.config.niche === 'Healthy home cooking' && r.config.paused === false && r.config.schedule.frequency, JSON.stringify(r.config).slice(0, 160));
+    ok('pipeline settings in config', r.config.pipelineType === 'selftest' && r.config.niche === 'Healthy home cooking' && r.config.paused === false && r.config.schedule.frequency, JSON.stringify(r.config).slice(0, 160));
     ok('no usermodules collection written', mongo('db.getCollectionNames().includes("usermodules") ? db.usermodules.countDocuments() : 0') === '0');
     ok('trial-started email sent', fs.readFileSync(path.join(E, 'calls.jsonl'), 'utf8').includes('trial'));
   }, page);
 
   await step('duplicate subscribe refused', async () => {
-    const svc = mongo('db.services.findOne({slug:"youtube-agent"})._id.toString()');
+    const svc = mongo('db.services.findOne({slug:"selftest-agent"})._id.toString()');
     const r = await api(token, 'POST', '/userservices/subscribe', { moduleId: svc, niche: 'x' });
     ok('subscribing twice to the same agent is refused', r.status === 400, `${r.status} ${JSON.stringify(r.data).slice(0, 80)}`);
     const bot = mongo('db.services.findOne({slug:"gym-chatbot"})._id.toString()');
@@ -93,9 +106,9 @@ async function login(page, who) {
     await page.goto(`${FE}/dashboard/modules`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(800);
     const text = await page.locator('main').last().innerText();
-    ok('My Services lists the agent and the chatbot together', text.includes('Youtube Agent') && text.includes('My Gym Bot'));
+    ok('My Services lists the agent and the chatbot together', text.includes('Self-test Agent') && text.includes('My Gym Bot'));
     const my = await api(token, 'GET', '/userservices/my');
-    ok('/userservices/my returns agents/automations only (chatbots have their own routes)', my.data.total === 1 && my.data.data[0].moduleType === 'agent' && my.data.data[0].moduleId.name === 'Youtube Agent');
+    ok('/userservices/my returns agents/automations only (chatbots have their own routes)', my.data.total === 1 && my.data.data[0].moduleType === 'agent' && my.data.data[0].moduleId.name === 'Self-test Agent');
     await page.getByTitle('Pause').first().click();
     await page.waitForTimeout(1000);
     ok('pause sets config.paused, status stays trial', row(id).config.paused === true && row(id).status === 'trial');
@@ -121,19 +134,33 @@ async function login(page, who) {
   });
 
   section = 'Runs';
-  await step('run + record-run', async () => {
+  await step('run through the Python job service', async () => {
+    const noKey = await api(token, 'POST', `/userservices/${id}/run`);
+    ok('no run without the customer\'s own key (BYOK)', noKey.status === 400 && /openai key/i.test(noKey.data.message) && mongo('db.pipelineruns.countDocuments()') === '0', noKey.data.message);
+    await api(token, 'POST', '/api-keys', { provider: 'openai', label: 'OpenAI', key: 'sk-e2e-customer-key' });
     const r = await api(token, 'POST', `/userservices/${id}/run`);
-    ok('run accepted while on trial', r.status === 201 && /^youtube_/.test(r.data.runId), JSON.stringify(r.data).slice(0, 80));
+    ok('run accepted by the Python service', r.status === 201 && /^selftest_/.test(r.data.runId), JSON.stringify(r.data).slice(0, 120));
     ok('pipeline run record linked to this service', mongo(`db.pipelineruns.countDocuments({agentId:ObjectId("${id}")})`) === '1');
     ok('run counted', row(id).config.totalRuns === 1 && !!row(id).config.lastRunAt);
+    let run = {};
+    for (let i = 0; i < 40; i++) {
+      run = JSON.parse(mongo(`JSON.stringify(db.pipelineruns.findOne({runId:"${r.data.runId}"}))`));
+      if (run.status === 'complete') break;
+      await new Promise((res) => setTimeout(res, 250));
+    }
+    ok('Python reported steps, logs and completion back', run.status === 'complete' && run.currentStep === 2 && run.currentStepLabel === 'Reported back to the backend' && run.logs.length === 2 && run.title === 'Self-test passed', JSON.stringify({ s: run.status, step: run.currentStep, logs: (run.logs || []).length }));
+    await new Promise((res) => setTimeout(res, 600));
+    ok('owner notified that it finished', mongo(`db.notifications.countDocuments({type:"pipeline_complete", title:/Self-test Agent finished/})`) === '1');
     const st = await api(token, 'GET', `/userservices/${id}/run-status`);
-    ok('run status is this service\'s own latest run', st.status === 200 && st.data.runId === r.data.runId);
+    ok('run status is this service\'s own latest run', st.status === 200 && st.data.runId === r.data.runId && st.data.status === 'complete');
+    const badSecret = await api(null, 'PATCH', `/pipeline-runs/${r.data.runId}/status`, { status: 'failed', errorMessage: 'x' }, { 'x-pipeline-secret': 'wrong' });
+    ok('run updates need the right pipeline secret', badSecret.status === 401, `${badSecret.status}`);
     const noSecret = await api(null, 'PATCH', `/userservices/${id}/record-run`, { cost: 1.5 });
     ok('record-run needs the pipeline secret', noSecret.status === 401 || noSecret.status === 403, `${noSecret.status}`);
     await api(null, 'PATCH', `/userservices/${id}/record-run`, { cost: 1.5 }, { 'x-pipeline-secret': PIPELINE_SECRET });
     const oldRoute = await api(null, 'PATCH', `/usermodules/${id}/record-run`, { cost: 0.5 }, { 'x-pipeline-secret': PIPELINE_SECRET });
     ok('old /usermodules route is gone', oldRoute.status === 404, `${oldRoute.status}`);
-    ok('Python cost report lands', row(id).config.totalCost === 1.5, `cost=${row(id).config.totalCost}`);
+    ok('cost report lands', row(id).config.totalCost === 1.5, `cost=${row(id).config.totalCost}`);
     mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{status:"past_due"}})`);
     const blocked = await api(token, 'POST', `/userservices/${id}/run`);
     ok('an unpaid (past_due) service cannot run', blocked.status === 400 && /trial has ended/i.test(blocked.data.message), blocked.data.message);
@@ -186,13 +213,13 @@ async function login(page, who) {
   await step('remove from My Services', async () => {
     await page.goto(`${FE}/dashboard/modules`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(800);
-    const card = page.locator('div.rounded-xl', { hasText: 'Youtube Agent' }).filter({ has: page.getByTitle('Remove') }).last();
+    const card = page.locator('div.rounded-xl', { hasText: 'Self-test Agent' }).filter({ has: page.getByTitle('Remove') }).last();
     await card.getByTitle('Remove').click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
     await page.waitForTimeout(1200);
     const r = row(id);
     ok('removed = cancelled + soft-deleted, kept for history', r.isDeleted === true && r.status === 'cancelled' && !!r.cancelledAt);
-    ok('gone from My Services', !(await page.locator('main').last().innerText()).includes('Youtube Agent'));
+    ok('gone from My Services', !(await page.locator('main').last().innerText()).includes('Self-test Agent'));
   }, page);
 
   ok('no browser errors', pageErrors.length === 0, pageErrors.slice(0, 3).join(' | '));

@@ -11,7 +11,7 @@ Where to read more:
 - `docs/test-cases/*.md` + `test/e2e/` — per-service test cases and the end-to-end harness
 
 ## CRITICAL: bring-your-own-key (BYOK) — never add a platform-wide fallback key
-This is the core business model, not an implementation detail. Every customer adds their own API keys (OpenAI, Anthropic, Gemini, Atlas Seedance, YouTube OAuth, …) under **Dashboard → API Keys** before any service can make AI calls for them. LogicMate holds no shared AI keys and pays for none of a customer's AI usage.
+This is the core business model, not an implementation detail. Every customer adds their own API keys (OpenAI, Anthropic, Gemini, Atlas Seedance, …) under **Dashboard → API Keys** before any service can make AI calls for them. LogicMate holds no shared AI keys and pays for none of a customer's AI usage.
 
 **Concretely:** `ApiKeysService.getDecryptedKey(userId, provider)` is the only way to obtain a provider key, always for the **owner** of the bot/service (never the caller — an admin acting for a client still bills the client's key). If there's no key, degrade gracefully (fallback message, skip the step) — never fall back to `process.env` or any shared key, not even for local testing. A `process.env.OPENAI_API_KEY` fallback was tried once and explicitly rejected by the platform owner. If a task seems to need a shared key ("demo mode", testing), stop and ask.
 
@@ -35,9 +35,9 @@ npm test            # unit tests (jest, *.spec.ts under src/)
 End-to-end: see `test/e2e/README.md` (local Docker Mongo + faked outbound network; **never point it at Atlas**).
 
 ## Environment variables
-Read by the code (see `.env.example`): `PORT`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRES_IN`, `ENCRYPTION_KEY` (exactly 32 chars, encrypts API keys), `GOOGLE_CLIENT_ID/SECRET/CALLBACK_URL`, `FRONTEND_URL`, `BACKEND_URL` / `PUBLIC_API_URL` (this API's public origin, used in embed code + webhook URLs), `PYTHON_SERVICE_URL`, `PIPELINE_SECRET` (shared with the Python service, sent as `x-pipeline-secret`), `CRON_SECRET`, `RESEND_API_KEY`, `SMTP_FROM`, `REPLY_TO_EMAIL`, `ADMIN_NOTIFY_EMAIL` (defaults to hello@logicmate.io), `SENTRY_DSN`, `ATLAS_API_KEY`, and file storage on Cloudflare R2: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `R2_PUBLIC_URL` (`R2_ENDPOINT` only for the e2e fake). Setup guide: `docs/cloudflare-r2-setup.md` — dev buckets for local/staging, prod buckets for production.
+Read by the code (see `.env.example`): `PORT`, `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRES_IN`, `ENCRYPTION_KEY` (exactly 32 chars, encrypts API keys), `GOOGLE_CLIENT_ID/SECRET/CALLBACK_URL`, `FRONTEND_URL`, `BACKEND_URL` / `PUBLIC_API_URL` (this API's public origin, used in embed code + webhook URLs), `PYTHON_SERVICE_URL`, `PIPELINE_SECRET` (same value on the Python service, sent as `x-pipeline-secret` both ways), `CRON_SECRET` (only for the manual admin `cron/trigger`), `RESEND_API_KEY`, `SMTP_FROM`, `REPLY_TO_EMAIL`, `ADMIN_NOTIFY_EMAIL` (defaults to hello@logicmate.io), `SENTRY_DSN`, and file storage on Cloudflare R2: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_PUBLIC_BUCKET`, `R2_PRIVATE_BUCKET`, `R2_PUBLIC_URL` (`R2_ENDPOINT` only for the e2e fake). Setup guide: `docs/cloudflare-r2-setup.md` — dev buckets for local/staging, prod buckets for production.
 
-**`PIPELINE_SECRET` and `CRON_SECRET` must be set in production** — the code has hard-coded fallbacks for both, which are public in this repo.
+**No fallback values for `PIPELINE_SECRET` / `CRON_SECRET`** (removed 2026-12-04): unset `PIPELINE_SECRET` → agents/automations can't run and Python's reports are refused; unset `CRON_SECRET` → the manual cron trigger is off. Generate each with `openssl rand -hex 16`.
 
 **Never commit `.env`** (`.env.save` and `.env.prod` are gitignored too).
 
@@ -51,7 +51,7 @@ Only one thing: `ServicesService.onModuleInit()` seeds the service catalog (`see
 ## Modules (`src/modules/`)
 | Module | Purpose |
 |---|---|
-| `auth` | Register/login/refresh/logout, Google OAuth (with `redirect` round-trip via OAuth `state`), email verification, forgot/reset password, YouTube + Instagram account connect |
+| `auth` | Register/login/refresh/logout, Google OAuth (with `redirect` round-trip via OAuth `state`), email verification, forgot/reset password |
 | `users` | Profile, change password, deactivate; admin user management (grant free, extend trial) |
 | `admin` | Platform overview, revenue, user list, per-tenant usage, admin email sender |
 | `services` | The catalog of everything for sale (chatbots, agents, automations) |
@@ -78,7 +78,7 @@ Only one thing: `ServicesService.onModuleInit()` seeds the service catalog (`see
 - **services** — grouped into `content`, `seo`, `display`, `pipeline`, `pricing` (`pricing.tiers` = chatbot Basic/Pro). `status` (active/coming_soon/inactive) drives the "Live"/"Coming Soon" pill. Create/update use Mongoose `strict: 'throw'` → an unknown field is a 400, never silently dropped. The frontend reads services through `src/lib/service-view.ts`.
 - **userservices** — shared top-level fields: `userId`, `type` (chatbot|agent|automation), `serviceId`, `name`, `status` (trial|active|past_due|suspended|cancelled), `isFreeForever`, `isDeleted`, `trialEndDate`, `nextRenewalDate`, `cancelledAt`, `plan {tier, monthlyFee, setupFee, currency}`, `adminNotes`, `trialReminderSentAt`, and a type-specific `config`:
   - `ChatbotUserService` (`CHATBOT_FILTER`): `config.botStatus` (draft/active/inactive — is the bot live), description, persona, language, fallbackMessage(_ar), humanHandoff, bookingUrl, `embedKey` (unique), `channels.{website,whatsapp,instagram}`, `outlets[]` (branches: address, hours, facilities, area tags, delivery apps, `insurance[]`), `chatModelConfig {provider, model}`.
-  - `PipelineUserService` (`PIPELINE_FILTER`): pipelineType, niche, schedule, paused, customPrompt, videoModel, lastRunAt/totalRuns/totalCost.
+  - `PipelineUserService` (`PIPELINE_FILTER`): pipelineType (= the Python `job_type`), niche, nicheSlug, enabledComponents, schedule, paused, customPrompt/useCustomPrompt, lastRunAt/totalRuns/totalCost.
   - `UserService`: untyped `config` — used for the admin subscription actions that work on any type.
 - **knowledgebases / conversations / billings** link to a chatbot via `userserviceId`.
 - **billings** — ledger rows; chatbot payments carry `kind` (setup|monthly|upgrade), `transactionRef`, and once confirmed `invoiceNumber` (`LM-<year>-0001`), `invoiceIssuedAt`, `invoiceLine`, `periodStart/End`, `invoiceKey` (the issued PDF saved in the private bucket).
@@ -87,14 +87,13 @@ Only one thing: `ServicesService.onModuleInit()` seeds the service catalog (`see
 ```
 auth            POST register | login | refresh | logout | forgot-password | reset-password | resend-verification
                 GET  me | verify-email/:token | google | google/callback (public)
-                GET/DELETE youtube/* , instagram/* (account connect)
 users           GET/PATCH profile · PATCH change-password · DELETE deactivate · admin: GET / , GET/PATCH/DELETE :id, PATCH :id/grant-free | :id/extend-trial | :id/pause-modules
 admin           GET overview | revenue | users | usage · POST email/send            (inline role check)
 services        GET / (public catalog) · GET :idOrSlug · admin: GET admin/all, POST, PATCH :idOrSlug, DELETE :idOrSlug
-userservices    POST subscribe · GET my | billing-summary | / (admin: everyone) | atlas-models | :id | :id/run-status
+userservices    POST subscribe · GET my | billing-summary | / (admin: everyone) | :id | :id/run-status
                 PATCH :id | :id/toggle | :id/schedule | :id/prompt · DELETE :id · POST :id/run
                 admin: PATCH :id/extend-trial | :id/free-forever | :id/cancel  (work on ANY type, chatbots included)
-                PATCH :id/record-run (Python, x-pipeline-secret) · POST cron/trigger (CRON_SECRET)
+                PATCH :id/record-run (Python, x-pipeline-secret) · POST cron/trigger (admin + CRON_SECRET)
 chatbots        POST / · GET / · GET admin/all (admin; needs-setup flags + usage) · GET/PUT/DELETE :id
                 POST/GET :id/knowledge · PUT/DELETE :id/knowledge/:kId
                 GET :id/conversations | :id/analytics (Pro+) | :id/models?provider= | :id/embed-code | :id/billing
@@ -103,7 +102,7 @@ chat (public)   POST chat/:embedKey (per-bot throttle) · GET chat/:embedKey/con
                 GET/POST webhooks/whatsapp/:embedKey · GET/POST webhooks/instagram/:embedKey
 billing         GET / | summary | api-costs | profit-loss · POST / · GET :id/invoice (PDF; owner or admin)
 api-keys        POST / (admin may pass userId) · GET / (admin may pass ?userId) · PATCH/DELETE :id · POST :provider/test
-pipeline-runs   GET active | recent | stats | / | my | :runId · PATCH :runId/status | :runId/log · POST :runId/notify-complete | notify-failed · DELETE :runId
+pipeline-runs   GET active | recent | stats | / | my | :runId · PATCH :runId/status | :runId/log (Python, x-pipeline-secret; completed/failed also notify the owner) · DELETE :runId
 cms             GET content | content/:type/:slug (public) · admin: GET admin | admin/:id, POST admin, PUT/DELETE admin/:id, POST admin/seed
 notifications   GET / | unread-count · PATCH :id/read | read-all · DELETE :id | clear-all
 activity-logs   GET my | admin
@@ -117,7 +116,7 @@ feedback        GET public · POST / · GET / · PATCH :id/approve · DELETE :id
 ## Guards & conventions
 - **Every file lives in Cloudflare R2, uploaded from the browser (owner rule, 2026-11-23).** Brochures, demo videos, user documents, invoices, quotations and any future file go through `POST /uploads` with a purpose (add one in `uploads.service.ts` for a new kind of file); server-made files (invoices) use `StorageService.putObject()`. Never Vercel Blob, never a pasted file URL. Admin/customer upload fields are **upload-only**: first time an Upload button; afterwards a preview (`ui/media-preview.tsx`) with Replace (saves at once, old file deleted from R2) and Remove (confirm, clears the field, deletes the file).
 - `JwtAuthGuard` everywhere; `@Public()` opts out. Admin checks are inline (`req.user.role === 'admin'` / `assertAdmin()`) in most controllers — follow whichever pattern the controller already uses.
-- `PipelineSecretGuard` checks the `x-pipeline-secret` header against `PIPELINE_SECRET`.
+- `PipelineSecretGuard` checks the `x-pipeline-secret` header against `PIPELINE_SECRET` (constant-time; unset → every call refused).
 - Customer-editable chatbot fields go through the `CUSTOMER_EDITABLE_FIELDS` whitelist in `chatbots.service.ts` (`plan`/billing and `embedKey` are never customer-writable). Add a new editable field there explicitly.
 - Bilingual: Arabic in `_ar` fields (UAE Gulf dialect); the API always returns both languages.
 - Crons claim work atomically (`findOneAndUpdate` with the dedupe condition in the filter) before acting, so a second replica never double-sends.
@@ -139,7 +138,11 @@ feedback        GET public · POST / · GET / · PATCH :id/approve · DELETE :id
 - `chatbot-billing.cron.ts` (10:00 UTC daily) emails the 5-days-left warning and moves a lapsed trial to `past_due`; the chat engine's real-time gate doesn't wait for the cron.
 
 ## Agents & automations
-`userservices` rows of type agent/automation (`pipeline-services.*`). Subscribe is catalog-driven (refuses chatbots, duplicates, coming-soon). `POST :id/run` calls `PYTHON_SERVICE_URL/pipeline/run`; the Python service reports progress to `pipeline-runs` and costs to `PATCH /userservices/:id/record-run`. Pause = `config.paused`; an unpaid trial becomes `past_due`. Crons in `pipeline-services.cron.ts`: every minute (scheduled runs), 09:00 UTC (trial reminders/expiry), 10:00 UTC (welcome emails). Agents/automations have no payment flow yet.
+Rebuilt from scratch from 2026-12-04: the YouTube and Instagram agents (Python pipelines, account-connect routes, Atlas model list, platform keys) and the dummy catalog seeds were removed; new ones are added by hand in the Service Catalog as each is built. `userservices` rows of type agent/automation (`pipeline-services.*`). Subscribe is catalog-driven (refuses chatbots, duplicates, coming-soon). Pause = `config.paused`; an unpaid trial becomes `past_due`. Crons in `pipeline-services.cron.ts`: every minute (scheduled runs), 09:00 UTC (trial reminders/expiry), 10:00 UTC (welcome emails). Agents/automations have no payment flow yet.
+
+**Where work runs:** quick event-driven automation steps (replies, reminders, alerts, summaries) belong in this backend; slow/heavy jobs (AI media, document reading, long AI tasks) run in the Python job service (`logicmate-python-services`, see its CLAUDE.md).
+
+**A run (`POST /userservices/:id/run`):** check status → read the catalog service's `pipeline.requiredApiKeys` → decrypt the **owner's** key for each with `getDecryptedKey()` (missing → 400 "Add your … key under API Keys") → create the `pipelineruns` record → `POST PYTHON_SERVICE_URL/jobs/run {job_type: config.pipelineType, run_id, user_id, userservice_id, settings, keys}` with `x-pipeline-secret` (Python answers 202 at once; if it refuses or is down the run is marked failed and the customer gets the reason). Python reports `PATCH /pipeline-runs/:runId/status` (step + label, completed with title/cost/resultUrl, failed with errorMessage) and `/log`, plus `PATCH /userservices/:id/record-run {cost}`; completion/failure emails + notifies the owner. Pipeline Type in the admin form = a Python `job_type` (only `selftest` so far); Required API Keys = exact ApiKey provider ids.
 
 ## Cron jobs
 | Cron | When (UTC) | What |
@@ -164,7 +167,7 @@ Every `<service>-content.md` handed to the owner lists **every field of the admi
 ## What is next to build
 1. Real Estate chatbot — standard chatbot feature set; pricing confirmed 2026-11-19: Basic $129/mo ($99 annual), Pro $199/mo ($159 annual); owner pastes the catalog content by hand. Owner decision: lead qualification (buy/rent, budget, area, bedrooms, timeline, cash/mortgage), hot/warm/cold scoring, routing leads to the right agent per office/area, CSV export and a daily lead summary go into a future **Real Estate AI agent**, not the chatbot. (Clinic done: content, brochure, pricing, demo site `fahad065/logicmate-clinic-website`, test cases + e2e 121/121; owner records the demo), Spa & Salon done 2026-11-24 ($99/$149, demo site `fahad065/logicmate-salon-and-spa-website`). Hotel: pricing confirmed 2026-11-24 — Basic $129/mo ($99 annual), Pro $199/mo ($159 annual); CMS content + brochure delivered (`docs/brochures/hotel-chatbot.html`); Custom-only hotel extras: live availability/rates from the PMS or booking engine, booking + payment in the chat, pre-arrival/in-stay messaging, housekeeping/room-service requests into hotel systems, several properties on one account. Auto Dealership: pricing confirmed 2026-11-25 — Basic $129/mo ($99 annual), Pro $199/mo ($159 annual); CMS content, knowledge base for the demo dealership (Meridian Motors) and brochure delivered (`docs/brochures/auto-dealership-chatbot.html`); Custom-only dealership extras: live inventory sync from the DMS/website feed, finance calculator + pre-approval, instant trade-in valuation, CRM integration, test-drive/service booking into calendars, several showrooms or brands on one account. Demo site `fahad065/logicmate-aut-dealership-website` (2026-11-26) uses the same data as the knowledge base. Home Services: pricing confirmed 2026-11-27 — Basic $99/mo ($79 annual), Pro $149/mo ($119 annual); new `home_services` template (slug `home-services-chatbot`, created by hand in the Service Catalog); CMS content, knowledge base for the demo company (Sparkwell Home Services) and brochure (`docs/brochures/home-services-chatbot.html`); Custom-only extras: booking into job-management software, instant photo quotes, online payment, technician tracking, maintenance-contract renewals, several brands on one account. Demo site: `fahad065/logicmate-home-services-website`. Car Rental: pricing confirmed 2026-11-28 — Basic $99/mo ($79 annual), Pro $149/mo ($119 annual); new `car_rental` template (slug `car-rental-chatbot`) and niche `automotive`; CMS content, knowledge base for the demo company (Drivewise Car Rental, 7 branches) and brochure (`docs/brochures/car-rental-chatbot.html`); Custom-only extras: live fleet availability/booking, online payment + deposit holds, digital agreements + licence upload, pick-up/return reminders, fine and toll handling, several brands. Demo site: `fahad065/-logicmate-car-rental-website`. Pet Care & Vet: pricing confirmed 2026-11-29 — Basic $99/mo ($79 annual), Pro $149/mo ($119 annual); new `pet_care` template (slug `pet-care-chatbot`; Locations labels "Services (vet, grooming, boarding…)", insurance accepted, "Mobile vet / home visits only", "Areas covered") and niche `pet_care`; CMS content, knowledge base for the demo group (Pawsley Pet Care, 8 locations in 5 countries incl. Nairobi) and brochure (`docs/brochures/pet-care-chatbot.html`). The bot never diagnoses — symptom questions go to a vet, emergencies get the emergency number first. Custom-only extras: live appointment slots/booking from practice software, vaccine and check-up reminders, online deposits, pet records and certificates in the chat, boarding check-in forms, several practices. Demo site: `fahad065/logicmate-pet-care-vet-website`.
 2. WhatsApp/Instagram go-live per client (code done; needs each client's Meta app).
-3. Agents/automations payment flow (they have no billing yet). **Before starting any agent/automation work, remind the owner (deferred on 2026-11-19 to focus on chatbots):** (a) set `PIPELINE_SECRET` to the same random value (`openssl rand -hex 32`) on Railway backend and the Python service — until then the public fallback in `pipeline-secret.guard.ts` is in effect; (b) set `CRON_SECRET` on Railway (fallback in `pipeline-services.controller.ts`); (c) the backend never sends `Authorization: Bearer NESTJS_SERVICE_TOKEN` to Python `/pipeline/run`, so Python's auth check is either skipped (token unset) or would reject the backend — wire it up on both sides.
+3. Agents/automations: first automation = Instant Lead Follow-up (plan agreed 2026-12-04: quick steps in the backend, heavy jobs in Python; leads stored on the automation with CSV download; reply email from the customer's own domain/mailbox; WhatsApp reused from a Pro chatbot or configured once). Owner must set `PIPELINE_SECRET` (same value on Railway backend + Python service) and `CRON_SECRET` (Railway) — no fallbacks any more. Agents/automations still have no payment flow.
 4. Card payments (Stripe/Paddle) once the LLC exists; VAT on invoices once registered.
-5. Shared storage for Python pipeline output (S3/R2) before agents get real users or a second instance.
+5. R2 upload helper in the Python job service for job output (before the first job that produces files).
 6. Real booking-platform integration and AI voice calling — only on real client demand.

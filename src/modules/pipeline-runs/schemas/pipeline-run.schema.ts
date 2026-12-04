@@ -11,14 +11,6 @@ export enum PipelineRunStatus {
   CANCELLED  = 'cancelled',
 }
 
-export enum PipelineModuleType {
-  YOUTUBE    = 'youtube',
-  PODCAST    = 'podcast',
-  REALESTATE = 'realestate',
-  MARKETING  = 'marketing',
-  SOCIAL     = 'social',
-}
-
 @Schema({ _id: false })
 class ApiCostBreakdown {
   @Prop({ default: 0 }) openai: number;
@@ -48,13 +40,12 @@ export class PipelineRun {
   @Prop({ type: Types.ObjectId })
   moduleId?: Types.ObjectId;
 
-  @Prop({
-    enum: PipelineModuleType,
-    default: PipelineModuleType.YOUTUBE,
-  })
-  moduleType: PipelineModuleType;
+  // The job that ran — the service's pipeline type (a job_type in the
+  // Python service, or an automation run in the backend).
+  @Prop()
+  moduleType?: string;
 
-  // Python run ID (UUID) — used for SSE log streaming
+  // Run id shared with the Python service
   @Prop({ required: true, unique: true })
   runId: string;
 
@@ -64,23 +55,14 @@ export class PipelineRun {
   })
   status: PipelineRunStatus;
 
-  // Current step number (1-7 for YouTube)
   @Prop({ default: 0 })
   currentStep: number;
 
-  @Prop({ default: 7 })
-  totalSteps: number;
-
-  // Output folder path — used for resume without rebilling
   @Prop()
-  folderPath?: string;
+  currentStepLabel?: string;
 
-  // How many clips generated — resume skips already-generated clips
   @Prop({ default: 0 })
-  clipsGenerated: number;
-
-  @Prop({ type: [String], default: [] })
-  clipPaths: string[];
+  totalSteps: number;
 
   // Content details
   @Prop()
@@ -92,18 +74,9 @@ export class PipelineRun {
   @Prop()
   topic?: string;
 
-  // Results
+  // Link to what the run produced (a file in R2, a published post…), if any.
   @Prop()
-  youtubeUrl?: string;
-
-  @Prop({ type: [String], default: [] })
-  shortsUrls: string[];
-
-  @Prop()
-  thumbnailPath?: string;
-
-  @Prop()
-  videoPath?: string;
+  resultUrl?: string;
 
   // Cost tracking
   @Prop({ default: 0 })

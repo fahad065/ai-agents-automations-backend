@@ -220,14 +220,6 @@ function normalizeProvider(raw: string): string {
           return { provider, status: 'valid', message: 'Gemini key is valid' };
         }
 
-        if (provider === ApiKeyProvider.YOUTUBE_DATA) {
-          const response = await fetch(
-            `https://www.googleapis.com/youtube/v3/videos?part=id&chart=mostPopular&maxResults=1&key=${key}`
-          );
-          if (!response.ok) throw new Error('Invalid YouTube Data API key');
-          return { provider, status: 'valid', message: 'YouTube Data API key is valid' };
-        }
-
         // For other providers — just confirm it decrypts
         return {
           provider,

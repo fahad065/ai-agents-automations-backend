@@ -113,44 +113,6 @@ export class NotificationsService {
 
   // ─── Event helpers ────────────────────────────────────────────
 
-  async onPipelineStarted(userId: string, title: string, niche: string) {
-    await this.notifyUserAndAdmin(userId, {
-      type: NotificationType.PIPELINE_STARTED,
-      title: 'Pipeline started',
-      message: `Your YouTube pipeline has started running for topic: "${title}". This takes 60-90 minutes.`,
-      priority: NotificationPriority.MEDIUM,
-      icon: '🚀',
-      actionUrl: '/dashboard/pipeline',
-      metadata: { title, niche },
-    });
-  }
-
-  async onPipelineComplete(userId: string, title: string, youtubeUrl: string, durationMins: number, cost: number) {
-    const emailBody = `Your YouTube pipeline completed successfully!\n\nVideo title: ${title}\nYouTube URL: ${youtubeUrl}\nCost: $${cost.toFixed(2)}`;
-    await this.notifyUserAndAdmin(userId, {
-      type: NotificationType.PIPELINE_COMPLETE,
-      title: 'Pipeline complete ✅',
-      message: `"${title}" has been uploaded to YouTube. Cost: $${cost.toFixed(2)}`,
-      priority: NotificationPriority.HIGH,
-      icon: '✅',
-      actionUrl: youtubeUrl || '/dashboard/pipeline',
-      metadata: { title, youtubeUrl, durationMins, cost },
-    }, true, `✅ Video uploaded: ${title}`, emailBody);
-  }
-
-  async onPipelineFailed(userId: string, title: string, error: string, step: string) {
-    const emailBody = `Your YouTube pipeline failed.\n\nFailed at: ${step}\nError: ${error}\n\nPlease check your API keys and try again.`;
-    await this.notifyUserAndAdmin(userId, {
-      type: NotificationType.PIPELINE_FAILED,
-      title: 'Pipeline failed ❌',
-      message: `Pipeline failed at ${step}: ${error.slice(0, 100)}`,
-      priority: NotificationPriority.HIGH,
-      icon: '❌',
-      actionUrl: '/dashboard/pipeline',
-      metadata: { title, error, step },
-    }, true, `❌ Pipeline failed: ${title}`, emailBody);
-  }
-
   async onAgentCreated(userId: string, agentName: string, niche: string) {
     await this.notifyUserAndAdmin(userId, {
       type: NotificationType.AGENT_CREATED,

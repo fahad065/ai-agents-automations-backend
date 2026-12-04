@@ -177,8 +177,8 @@ and the notification-preferences save sends the correct nested
 ```
 _id, user_id
 provider (open-ended string, not enum-constrained — see note below.
-          Suggested/known values: atlas_seedance, youtube_data, youtube_oauth,
-          openai, anthropic, gemini, elevenlabs, canva, buffer, ollama, instagram_oauth)
+          Suggested/known values: atlas_seedance, openai, anthropic, gemini,
+          elevenlabs, canva, buffer, ollama — youtube_*/instagram_oauth removed 2026-12-04)
 label
 encryptedKey (hidden field — never select it by default, never log it anywhere, including activity_logs)
 status: active | inactive
@@ -405,8 +405,8 @@ adminNotes?                                 -- admin-only deal notes, never retu
 trialReminderSentAt?                        -- "trial ends in 5 days" email sent (claim-before-send)
 config: {}                                  -- shape depends on type AND the specific service, not type alone:
   -- agent/automation: pipelineType (snapshot), pipelineCategory, nicheSlug?, niche?, enabledComponents[], paused (customer's own pause switch),
-  --                   schedule{frequency: manual|daily|weekly, time "HH:MM" UAE, days[]}, customPrompt?, useCustomPrompt, youtubeChannelId?,
-  --                   videoModel, apiKeyMode, lastRunAt? (also the cron's once-a-day claim), totalRuns, totalCost
+  --                   schedule{frequency: manual|daily|weekly, time "HH:MM" UAE, days[]}, customPrompt?, useCustomPrompt,
+  --                   lastRunAt? (also the cron's once-a-day claim), totalRuns, totalCost
   -- chatbot: botStatus (draft|active|inactive — is the bot live; separate from the subscription status), description, persona, language,
   --          embedKey (unique), channels{website,whatsapp,instagram}, humanHandoff, fallbackMessage(_ar), bookingUrl?, outlets[]? (name, city, country, address, hours, phone, facilities[], areaTags[], deliveryPlatforms[], insurance[], mapUrl, isOnlineOnly, notes),
   --          chatModelConfig {provider, model: 'auto' | a model id from GET /chatbots/:id/models}
@@ -714,17 +714,17 @@ createdAt, updatedAt
 ```
 No `isDeleted` — deliberate, see `rules.md`.
 
+> 2026-12-04: `moduleType` on runs is now the plain job type string (the old `PipelineModuleType` enum is gone). Runs are started by `POST /userservices/:id/run` → Python `POST /jobs/run`; see backend CLAUDE.md "Agents & automations".
+
 ### `pipeline_runs` — agents/automations execution history. PHASE 2 — paused, not dropped.
 ```
 _id, userservice_id                          -- REQUIRED now (was optional moduleId)
 pipelineType                                 -- plain snapshot string now, not the old narrow enum, see note below
 runId (unique — enforce this for real; today's equivalent unique index exists in code but is commented out, a live bug)
 status: pending | running | complete | failed | cancelled
-currentStep, totalSteps
-folderPath?                                  -- output folder, needed for resume-without-rebilling
-clipsGenerated, clipPaths: []
+currentStep, currentStepLabel?, totalSteps    -- label comes from the Python job (2026-12-04)
 niche?, title?, topic?
-youtubeUrl?, shortsUrls: [], thumbnailPath?, videoPath?
+resultUrl?                                   -- link to what the run produced (2026-12-04; replaced youtubeUrl, shortsUrls, folderPath, clip/thumbnail/video paths)
 totalCost, costBreakdown: {}                 -- THIS is where LogicMate's own AI-API spend belongs (not on billing)
 apiKeysUsed: []
 steps: [{step, label, status, startedAt?, completedAt?, error?}]

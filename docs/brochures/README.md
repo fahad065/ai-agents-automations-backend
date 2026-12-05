@@ -25,3 +25,4 @@ brochure and the website must never disagree.
 | Home Services chatbot | home-services-chatbot.html | Basic $99 / $79 · Pro $149 / $119 |
 | Car Rental chatbot | car-rental-chatbot.html | Basic $99 / $79 · Pro $149 / $119 |
 | Pet Care & Vet chatbot | pet-care-chatbot.html | Basic $99 / $79 · Pro $149 / $119 |
+| Document Expiry & Renewal Tracker (automation) | document-expiry-tracker.html | Basic $29 / $23 · Pro $59 / $47 · Custom |

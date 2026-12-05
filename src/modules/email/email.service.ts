@@ -142,11 +142,11 @@ export class EmailService {
         <h1 style="color:#e5e5e5;font-size:24px;font-weight:700;margin:0 0 8px;">Welcome to LogicMate!</h1>
         <p style="color:#737373;font-size:15px;margin:0 0 28px;">Your AI automation platform is ready</p>
         <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 24px;text-align:left;">
-          Hi ${user.name || 'there'}, welcome aboard! LogicMate automates your content creation with AI — videos, shorts, thumbnails — all on autopilot.
+          Hi ${user.name || 'there'}, welcome aboard! LogicMate gives your business ready-made AI chatbots, agents and automations — running on your own AI keys.
         </p>
         <div style="background:#1a1a1a;border:1px solid rgba(124,58,237,0.2);border-radius:12px;padding:20px;margin:0 0 28px;text-align:left;">
           <p style="color:#a78bfa;font-size:13px;font-weight:600;margin:0 0 12px;">🚀 Get started in 3 steps:</p>
-          ${['Add your API keys in Settings', 'Browse the Module Marketplace', 'Configure & run your first pipeline'].map((s, i) => `
+          ${['Add your AI key under API Keys', 'Pick a service under Browse Services', 'Set it up and switch it on'].map((s, i) => `
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
               <span style="width:24px;height:24px;background:#7c3aed;border-radius:50%;text-align:center;line-height:24px;color:white;font-size:12px;font-weight:700;display:inline-block;">${i + 1}</span>
               <span style="color:#d4d4d4;font-size:14px;">${s}</span>

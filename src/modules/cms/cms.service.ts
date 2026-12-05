@@ -366,7 +366,7 @@ export class CmsService {
           <p>You are responsible for reviewing and complying with platform policies (YouTube, Instagram, etc.) regarding AI-generated content. LogicMate automatically sets required AI disclosure flags where applicable, but compliance with all other platform rules remains your responsibility.</p>
 
           <h2>6. Third-party API costs</h2>
-          <p>Some automations use third-party APIs (Atlas Seedance, OpenAI, etc.) that have their own pricing. These costs are separate from your LogicMate subscription and billed directly by those providers. LogicMate is not responsible for third-party API costs or outages.</p>
+          <p>Some automations use third-party APIs (OpenAI, Anthropic, Gemini, etc.) that have their own pricing. These costs are separate from your LogicMate subscription and billed directly by those providers. LogicMate is not responsible for third-party API costs or outages.</p>
 
           <h2>7. Payment and cancellation</h2>
           <p>Subscriptions are currently billed via <strong>manual bank transfer</strong> on a monthly or annual basis. An automated payment gateway will be available soon.</p>
@@ -419,7 +419,7 @@ export class CmsService {
           <h2>6. Non-Refundable Items</h2>
           <ul>
             <li>Partial billing periods after 7-day guarantee window</li>
-            <li>API costs charged directly to your own accounts (OpenAI, Seedance, etc.) — these are between you and the API providers</li>
+            <li>API costs charged directly to your own accounts (OpenAI, Anthropic, Gemini, etc.) — these are between you and the API providers</li>
             <li>Subscriptions where the service has been fully used/delivered</li>
           </ul>
 
@@ -498,15 +498,15 @@ export class CmsService {
         pageMeta: {
           subtitle: 'Everything you need to know about LogicMate',
           faqItems: [
-            { question: 'What is LogicMate?', answer: 'LogicMate is an AI automation platform that lets you deploy pre-built agents and pipelines to automate content creation, social media, email marketing, and more. No coding required.', order: 1 },
-            { question: 'How do I get started?', answer: 'Sign up for a free account, choose an automation or agent from our marketplace, connect your accounts, and configure your niche. Your first automation can be running in under 10 minutes.', order: 2 },
+            { question: 'What is LogicMate?', answer: 'LogicMate is a marketplace of ready-made AI chatbots, agents and automations for businesses — answering customers, following up leads and handling routine work. No coding required.', order: 1 },
+            { question: 'How do I get started?', answer: 'Sign up, add your own AI key (OpenAI, Anthropic or Gemini) under API Keys, pick a service and follow its setup steps. Most services are running within minutes.', order: 2 },
             { question: 'Do I need technical skills to use LogicMate?', answer: 'No. LogicMate is designed for non-technical users. You configure your automations through a simple dashboard — no coding, no server setup, no DevOps.', order: 3 },
-            { question: 'What does YouTube Automation cost?', answer: 'The LogicMate subscription starts at $29/month. Additionally, each video generated costs approximately $3-$5 in API credits (Atlas video generation + OpenAI), billed directly to your API accounts. Cost varies based on the video model selected.', order: 4 },
+            { question: 'What does it cost?', answer: 'Each service has its own monthly price shown on its page, with a 30-day free trial. AI usage is billed by your AI provider directly to your own account — LogicMate never charges a markup on it.', order: 4 },
             { question: 'Are my API keys safe?', answer: 'Yes. All API keys are encrypted with AES-256 before being stored in our database. Raw values are never logged, never displayed after initial entry, and never accessible to our team.', order: 5 },
-            { question: 'Which platforms does LogicMate support?', answer: 'Currently YouTube (live). Social media (Instagram, Twitter, LinkedIn, TikTok), email marketing, e-commerce, content repurposing, and podcast automation are in development.', order: 6 },
+            { question: 'Which channels does LogicMate support?', answer: 'Chatbots work on your website, WhatsApp and Instagram. Automations work with email and WhatsApp, and more channels are added as new services launch.', order: 6 },
             { question: 'Can I cancel my subscription?', answer: 'Yes, you can cancel at any time from your billing settings. Cancellation takes effect at the end of the current billing period. No partial refunds are issued.', order: 7 },
-            { question: "Does LogicMate comply with YouTube's AI content policies?", answer: "Yes. Every video uploaded through LogicMate automatically has YouTube's required AI content disclosure flag set. Compliance with all other platform policies remains your responsibility.", order: 8 },
-            { question: 'What happens if a third-party API goes down?', answer: 'Our pipelines have automatic fallbacks. For example, if Atlas Seedance is unavailable, the thumbnail falls back to a locally generated version. You receive an email notification of any issues.', order: 9 },
+            { question: 'Whose AI key is used?', answer: 'Always yours. Every customer adds their own AI key under API Keys; LogicMate holds no shared keys. Your key is only used for your own services.', order: 8 },
+            { question: 'What happens if a third-party API goes down?', answer: 'If your AI provider is unavailable, the service skips the step or sends your fallback message, and you are notified of any failed run.', order: 9 },
             { question: 'Is there a free trial?', answer: 'Yes. You can sign up and explore the dashboard for free. Running automations requires a paid subscription or your own API keys.', order: 10 },
           ],
         },

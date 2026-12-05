@@ -1,0 +1,5 @@
+# Railway (Nixpacks) build. Install dev dependencies too: the build needs the
+# Nest CLI + TypeScript, and npm skips devDependencies when NODE_ENV=production
+# is set on the service ("sh: nest: not found").
+[phases.install]
+cmds = ["npm ci --include=dev"]

@@ -26,6 +26,7 @@ import { ChatModule } from './modules/chat/chat.module';
 import { ActivityLogsModule } from './modules/activity-logs/activity-logs.module';
 import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
 import { DocumentsModule } from './modules/documents/documents.module';
+import { DocumentTrackerModule } from './modules/document-tracker/document-tracker.module';
 
 @Module({
   imports: [
@@ -95,6 +96,7 @@ import { DocumentsModule } from './modules/documents/documents.module';
     ActivityLogsModule,
     AccountDeletionModule,
     DocumentsModule,
+    DocumentTrackerModule,
   ],
   providers: [
     // Apply rate limiting globally

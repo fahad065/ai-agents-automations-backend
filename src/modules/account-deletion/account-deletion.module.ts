@@ -1,3 +1,4 @@
+import { DocumentTrackerModule } from '../document-tracker/document-tracker.module';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AccountDeletionController } from './account-deletion.controller';
@@ -24,6 +25,7 @@ import { DocumentsModule } from '../documents/documents.module';
       { name: ActivityLog.name, schema: ActivityLogSchema },
     ]),
     DocumentsModule,
+    DocumentTrackerModule,
   ],
   controllers: [AccountDeletionController],
   providers: [AccountDeletionService, AccountDeletionCron],

@@ -1,7 +1,16 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as fs from 'fs';
 import * as path from 'path';
+import { escapeHtml, safeEmail } from './escape-html';
 import * as Sentry from '@sentry/nestjs';
+
+export interface TrackerReminderLine {
+  title: string;
+  holderName: string;
+  kind: 'expiry' | 'cancel_by' | 'overdue';
+  date: string;
+  daysLeft: number;
+}
 
 @Injectable()
 export class EmailService {
@@ -591,6 +600,18 @@ export class EmailService {
       waitingForTeam?: boolean;
     },
   ): Promise<void> {
+    // Visitor-typed text: escape everything before it goes into HTML (the
+    // subject line is plain text, so it keeps the original, capped).
+    const subjectBot = String(data.chatbotName || '').slice(0, 80);
+    const subjectVisitor = String(data.visitorName || '').replace(/[\r\n]/g, ' ').slice(0, 60);
+    data = {
+      ...data,
+      chatbotName: escapeHtml(data.chatbotName),
+      visitorName: data.visitorName ? escapeHtml(data.visitorName) : undefined,
+      visitorEmail: safeEmail(data.visitorEmail) || undefined,
+      visitorPhone: data.visitorPhone ? escapeHtml(data.visitorPhone) : undefined,
+      snippet: escapeHtml(data.snippet),
+    };
     const dashboardUrl = `${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/chatbots/${data.chatbotId}?tab=conversations`;
     const waLink = data.visitorPhone
       ? `https://wa.me/${data.visitorPhone.replace(/[^\d]/g, '')}`
@@ -629,7 +650,7 @@ export class EmailService {
         </div>
       </div>
     `);
-    await this.send(user.email, `🎯 New lead from "${data.chatbotName}"${data.visitorName ? ' — ' + data.visitorName : ''}`, html);
+    await this.send(user.email, `🎯 New lead from "${subjectBot}"${subjectVisitor ? ' — ' + subjectVisitor : ''}`, html);
   }
 
   // ── 14b. Chatbot human handoff — fired when the bot can't answer or a
@@ -648,6 +669,18 @@ export class EmailService {
       snippet: string;
     },
   ): Promise<void> {
+    // Visitor-typed text: escape everything before it goes into HTML (the
+    // subject line is plain text, so it keeps the original, capped).
+    const subjectBot = String(data.chatbotName || '').slice(0, 80);
+    const subjectVisitor = String(data.visitorName || '').replace(/[\r\n]/g, ' ').slice(0, 60);
+    data = {
+      ...data,
+      chatbotName: escapeHtml(data.chatbotName),
+      visitorName: data.visitorName ? escapeHtml(data.visitorName) : undefined,
+      visitorEmail: safeEmail(data.visitorEmail) || undefined,
+      visitorPhone: data.visitorPhone ? escapeHtml(data.visitorPhone) : undefined,
+      snippet: escapeHtml(data.snippet),
+    };
     const dashboardUrl = `${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/chatbots/${data.chatbotId}?tab=conversations`;
     const waLink = data.visitorPhone
       ? `https://wa.me/${data.visitorPhone.replace(/[^\d]/g, '')}`
@@ -689,7 +722,7 @@ export class EmailService {
         </div>
       </div>
     `);
-    await this.send(user.email, `🙋 A customer needs you — "${data.chatbotName}"`, html);
+    await this.send(user.email, `🙋 A customer needs you — "${subjectBot}"`, html);
   }
 
   // ── 15. Chatbot trial expiring / expired ───────────────────
@@ -897,4 +930,64 @@ export class EmailService {
     `);
     await this.send(user.email, 'Your LogicMate account has been deleted', html, undefined, undefined, this.replyTo.privacy);
   }
+
+  // ── Document Expiry & Renewal Tracker ─────────────────────
+  // One digest a day per person. Only titles, holders and dates — never the
+  // file or the document number. Every value is customer text: escaped.
+  private trackerLineHtml(l: TrackerReminderLine): string {
+    const when = new Date(`${l.date}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    const status = l.kind === 'overdue'
+      ? `<span style="color:#ef4444;font-weight:700;">Expired ${Math.abs(l.daysLeft)} day${Math.abs(l.daysLeft) === 1 ? '' : 's'} ago</span>`
+      : l.kind === 'cancel_by'
+        ? `<span style="color:#f59e0b;font-weight:700;">Last day to cancel: ${l.daysLeft === 0 ? 'today' : `in ${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'}`}</span>`
+        : `<span style="color:${l.daysLeft <= 7 ? '#ef4444' : '#f59e0b'};font-weight:700;">${l.daysLeft === 0 ? 'Expires today' : `Expires in ${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'}`}</span>`;
+    return `<tr><td style="padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06);">
+      <p style="color:#e5e5e5;font-size:14px;font-weight:600;margin:0 0 2px;">${escapeHtml(l.title)}</p>
+      <p style="color:#737373;font-size:12px;margin:0;">${l.holderName ? `${escapeHtml(l.holderName)} · ` : ''}${when} · ${status}</p>
+    </td></tr>`;
+  }
+
+  async sendTrackerReminderEmail(
+    to: { name: string; email: string },
+    data: { trackerName: string; lines: TrackerReminderLine[]; more: number; link: string | null; forHolder: boolean },
+  ): Promise<void> {
+    const overdue = data.lines.filter((l) => l.kind === 'overdue').length;
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <div style="font-size:40px;margin-bottom:10px;text-align:center;">📅</div>
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 6px;text-align:center;">${overdue ? 'Documents need your attention' : 'Documents coming up for renewal'}</h1>
+        <p style="color:#737373;font-size:13px;margin:0 0 22px;text-align:center;">${data.forHolder
+          ? `You're receiving this because you were added as the person for these documents in a LogicMate tracker ("${escapeHtml(data.trackerName)}").`
+          : `From your tracker "${escapeHtml(data.trackerName)}".`}</p>
+        <table width="100%" cellpadding="0" cellspacing="0">${data.lines.map((l) => this.trackerLineHtml(l)).join('')}</table>
+        ${data.more ? `<p style="color:#737373;font-size:12px;margin:12px 0 0;">…and ${data.more} more.</p>` : ''}
+        ${data.link ? `<div style="text-align:center;margin-top:24px;"><a href="${data.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open the tracker →</a></div>`
+          : '<p style="color:#525252;font-size:12px;margin:20px 0 0;text-align:center;">Questions about these documents? Ask the person who manages them in your company.</p>'}
+      </div>
+    `);
+    const subject = overdue
+      ? `⚠️ ${overdue} document${overdue === 1 ? '' : 's'} expired — ${data.lines.length} need attention`
+      : `📅 ${data.lines.length} document${data.lines.length === 1 ? '' : 's'} coming up for renewal`;
+    await this.send(to.email, subject, html);
+  }
+
+  async sendTrackerMonthlyReport(
+    to: { name: string; email: string },
+    data: { trackerName: string; month: string; tracked: number; needsReview: number; overdue: TrackerReminderLine[]; soon: TrackerReminderLine[]; link: string },
+  ): Promise<void> {
+    const section = (title: string, lines: TrackerReminderLine[], empty: string) => `
+      <p style="color:#a3a3a3;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;margin:20px 0 4px;">${title}</p>
+      ${lines.length ? `<table width="100%" cellpadding="0" cellspacing="0">${lines.map((l) => this.trackerLineHtml(l)).join('')}</table>` : `<p style="color:#737373;font-size:13px;margin:0;">${empty}</p>`}`;
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 6px;">Monthly document report — ${escapeHtml(data.month)}</h1>
+        <p style="color:#737373;font-size:13px;margin:0;">"${escapeHtml(data.trackerName)}": ${data.tracked} document${data.tracked === 1 ? '' : 's'} tracked${data.needsReview ? `, ${data.needsReview} waiting for you to check` : ''}.</p>
+        ${section('Expired', data.overdue, 'Nothing has expired.')}
+        ${section('Expiring in the next 60 days', data.soon, 'Nothing expires in the next 60 days.')}
+        <div style="text-align:center;margin-top:26px;"><a href="${data.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open the tracker →</a></div>
+      </div>
+    `);
+    await this.send(to.email, `📊 Your monthly document report — ${data.month}`, html);
+  }
+
 }

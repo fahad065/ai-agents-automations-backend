@@ -716,6 +716,27 @@ No `isDeleted` — deliberate, see `rules.md`.
 
 > 2026-12-04: `moduleType` on runs is now the plain job type string (the old `PipelineModuleType` enum is gone). Runs are started by `POST /userservices/:id/run` → Python `POST /jobs/run`; see backend CLAUDE.md "Agents & automations".
 
+### `trackeditems` — Document Expiry & Renewal Tracker documents — DONE, 2026-12-06
+One row per tracked document; belongs to one tracker subscription (`userservices` row, `config.pipelineType 'document_tracker'`). Field list agreed with the owner 2026-12-05 (rules.md #13).
+```
+_id, userId, userserviceId                   -- indexed; every query is scoped by userserviceId of a tracker the caller owns
+title, category (licence|insurance|certification|contract|lease|permit|id|vehicle|equipment|warranty|other)
+holderName, holderEmail?                     -- holderEmail = Pro "also remind"
+documentNumber, issuer
+issueDate, expiryDate, renewalDate           -- "YYYY-MM-DD" strings (no time zone shifts); only real calendar dates accepted
+noticeDays, autoRenews                       -- cancel-by = (renewalDate || expiryDate) − noticeDays
+fileKey, fileName, fileSize, contentType     -- private R2: users/<owner>/tracker/<service>/…
+status: needs_review | active | renewed | archived   -- needs_review + active count toward the plan limit
+reminderOffsets?                             -- Pro: own schedule (days before)
+remindersSent: []                            -- stage keys exp:<date>:<days> / cb:<date>:<days>
+lastOverdueReminderAt?, reminderLog: [{at, to, stage}] (last 50)
+extractionStatus: none | pending | done | failed | no_key, extractionRunId?, extractionError?
+extracted: {fields, ambiguous[], confidence, provider, model, at}   -- what the AI read; never shown as tracked until confirmed
+notes, previousVersionId?, duplicateOfId?, source (upload|manual|spreadsheet|renewal)
+createdAt, updatedAt
+```
+Tracker settings and usage live on the subscription: `config.tracker {timezone, reminderOffsets, overdueWeekly, monthlyReport, reminderHour, lastDigestDate, lastMonthlyReport, usage {month, imports}}`.
+
 ### `pipeline_runs` — agents/automations execution history. PHASE 2 — paused, not dropped.
 ```
 _id, userservice_id                          -- REQUIRED now (was optional moduleId)

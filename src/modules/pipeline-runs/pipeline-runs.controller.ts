@@ -1,3 +1,5 @@
+import { ModuleRef } from '@nestjs/core';
+import { DocumentTrackerService } from '../document-tracker/document-tracker.service';
 import {
     Controller, Get, Post, Patch, Delete,
     Param, Query, Body, Req, UseGuards,
@@ -21,7 +23,12 @@ import { Public } from '../auth/decorators/public.decorator';
       private readonly emailService: EmailService,
       @InjectModel('User') private userModel: Model<any>,
       private readonly notificationsService: NotificationsService,
+      private readonly moduleRef: ModuleRef,
     ) {}
+
+    private tracker(): DocumentTrackerService {
+      return this.moduleRef.get(DocumentTrackerService, { strict: false });
+    }
   
     // Get active run for current user — used to restore UI after page refresh
     @Get('active')
@@ -110,20 +117,27 @@ import { Public } from '../auth/decorators/public.decorator';
         resultUrl?: string;
         title?: string;
         totalCost?: number;
+        result?: Record<string, any>;
       }
     ) {
+      // Document reads (tracker) hand their result to the tracker and are
+      // quiet: a folder of 100 files must not send 100 emails.
+      const quiet = String(runId).startsWith('docread_');
       if (body.status === 'completed' || body.status === 'complete') {
         await this.service.complete(runId, {
-          resultUrl: body.resultUrl,
-          title: body.title,
-          totalCost: Number(body.totalCost) || 0,
+          resultUrl: typeof body.resultUrl === 'string' && /^https:\/\//.test(body.resultUrl) ? body.resultUrl.slice(0, 1000) : undefined,
+          title: typeof body.title === 'string' ? body.title.slice(0, 200) : undefined,
+          totalCost: Math.max(0, Number(body.totalCost) || 0),
         });
-        setImmediate(() => this.notifyRunFinished(runId, true));
+        if (quiet) await this.tracker().applyExtraction(runId, body.result);
+        else setImmediate(() => this.notifyRunFinished(runId, true));
         return { ok: true };
       }
       if (body.status === 'failed') {
-        await this.service.fail(runId, body.errorMessage || 'Unknown error');
-        setImmediate(() => this.notifyRunFinished(runId, false, body.errorMessage));
+        const msg = String(body.errorMessage || 'Unknown error').slice(0, 500);
+        await this.service.fail(runId, msg);
+        if (quiet) await this.tracker().failExtraction(runId, msg);
+        else setImmediate(() => this.notifyRunFinished(runId, false, msg));
         return { ok: true };
       }
       if (body.currentStep !== undefined) {
@@ -170,7 +184,7 @@ import { Public } from '../auth/decorators/public.decorator';
             type: NotificationType.PIPELINE_COMPLETE,
             title: `${serviceName} finished`,
             message: run.title ? `"${run.title}" is done` : 'The run finished successfully',
-            actionUrl: run.resultUrl || '/dashboard/pipeline-logs',
+            actionUrl: run.resultUrl || (run.agentId ? `/dashboard/modules/${run.agentId}?tab=runs` : '/dashboard/modules'),
           });
         } else {
           await this.emailService.sendPipelineFailedEmail(
@@ -182,7 +196,7 @@ import { Public } from '../auth/decorators/public.decorator';
             type: NotificationType.PIPELINE_FAILED,
             title: `${serviceName} failed`,
             message: (error || 'Unknown error').slice(0, 140),
-            actionUrl: '/dashboard/pipeline-logs',
+            actionUrl: run.agentId ? `/dashboard/modules/${run.agentId}?tab=runs` : '/dashboard/modules',
           });
         }
       } catch (e: any) {

@@ -11,6 +11,18 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-06 — Document Expiry & Renewal Tracker built (first automation)
+
+- **New module `document-tracker`** + collection `trackeditems` (field list in `ai/architecture.md`). Routes under `/document-tracker/:sid/*`, all owner-scoped (another customer gets 404), admin allowed and written to the owner's activity log. Upload purpose `tracker-document` (private bucket, 25 MB, PDF/photos); the 04:00 cleanup treats tracked files as in use.
+- **AI reading** goes to the Python job `document_read` with the owner's own OpenAI/Claude/Gemini key; result comes back on `PATCH /pipeline-runs/:runId/status {result}`; `docread_` runs send no per-file email. Customer confirms before anything is tracked.
+- **Reminders** cron every 15 min (local hour per tracker, one digest per person per day, atomic claim, stage keys, weekly overdue, Pro holder reminders + monthly report). Manual trigger: `cron/trigger {job:"tracker-reminders"}`.
+- **Plan limits** server-side (Basic 100 / 500 a month / 2 GB; Pro 1,000 / 5,000 / 20 GB; 25 MB a file). Found by the e2e and fixed: the monthly counter's first write of a month raced when files were uploaded in parallel — one upload was wrongly refused; `reserveImports` now retries once.
+- **Security fixes found on the way:** chatbot lead/hand-off emails now HTML-escape visitor-typed text (`email/escape-html.ts`); payment-alert notes escaped and capped; run `resultUrl` must be https.
+- **Tests:** `tracker-rules.spec.ts` (15), uploads cleanup test, e2e `test/e2e/tracker-e2e.cjs` 59/59 (real backend + frontend + Python, fake AI `fake-ai.cjs`); `docs/test-cases/document-expiry-tracker.md`.
+- **Marketing honesty:** email-in and Google Drive/OneDrive/SharePoint sync are not built (need an inbound mail provider + MX records, and Google/Microsoft app verification) — brochure and CMS content now say "coming soon"; per-document AI cost stated as ~1–3 US cents with Claude.
+
+---
+
 ## 2026-12-06 — Shared subscription billing; one page per agent/automation; tracker content
 
 - **Billing for every service type:** new `SubscriptionBillingService` (billing module) holds the manual bank-transfer flow that used to live inside `ChatbotsService` — set price (admin), "I've paid" (owner, PENDING row + admin alert), confirm (admin: active, +30 days, PAID row, numbered invoice PDF archived + emailed), upgrade Basic→Pro at the catalog's Pro price. Chatbots delegate to it (routes unchanged); agents/automations got `GET :id/billing`, `POST :id/notify-payment`, admin `PATCH :id/pricing` + `POST :id/confirm-payment` on `/userservices`. Invoice email links to the right Billing tab for either type.

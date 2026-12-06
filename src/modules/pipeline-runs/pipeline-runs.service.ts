@@ -31,6 +31,10 @@ export class PipelineRunsService {
     return run;
   }
 
+  async setTitle(runId: string, title: string): Promise<void> {
+    await this.runModel.updateOne({ runId }, { $set: { title: String(title).slice(0, 200) } });
+  }
+
   // ── Get active run for user (for UI restore after page refresh) ───────────
 
   async getActiveRun(userId: string): Promise<PipelineRunDocument | null> {

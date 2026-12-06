@@ -5,6 +5,8 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PipelineSecretGuard, secretMatches } from '../auth/guards/pipeline-secret.guard';
 import { Public } from '../auth/decorators/public.decorator';
 import { PipelineServicesService } from './pipeline-services.service';
+import { ModuleRef } from '@nestjs/core';
+import { DocumentTrackerReminders } from '../document-tracker/document-tracker.reminders';
 
 // Agents/automations a customer owns (userservices, type agent|automation).
 // Chatbots keep their own /chatbots routes, except the admin subscription
@@ -12,7 +14,7 @@ import { PipelineServicesService } from './pipeline-services.service';
 @Controller('userservices')
 @UseGuards(JwtAuthGuard)
 export class PipelineServicesController {
-  constructor(private readonly service: PipelineServicesService) {}
+  constructor(private readonly service: PipelineServicesService, private readonly moduleRef: ModuleRef) {}
 
   @Post('subscribe')
   subscribe(@Req() req: any, @Body() body: any) {
@@ -54,9 +56,13 @@ export class PipelineServicesController {
   // cron already does this). Needs an admin login AND the CRON_SECRET; with
   // no CRON_SECRET set it is switched off.
   @Post('cron/trigger')
-  async cronTrigger(@Req() req: any, @Body() body: { secret: string }) {
+  async cronTrigger(@Req() req: any, @Body() body: { secret: string; job?: string }) {
     this.service.assertAdmin(req.user?.role);
     if (!secretMatches(body?.secret, process.env.CRON_SECRET)) throw new UnauthorizedException('Invalid cron secret');
+    // Document tracker: send any reminders that are due now.
+    if ((body as any)?.job === 'tracker-reminders') {
+      return this.moduleRef.get(DocumentTrackerReminders, { strict: false }).runDue();
+    }
     return this.service.runScheduledServices();
   }
 

@@ -1,3 +1,4 @@
+import { Throttle } from '@nestjs/throttler';
 import { Body, Controller, Delete, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UploadsService } from './uploads.service';
@@ -17,6 +18,8 @@ export class UploadsController {
     return { userId: req.user._id.toString(), isAdmin: req.user.role === 'admin' };
   }
 
+  // Bulk uploads (a folder of documents) sign one URL per file.
+  @Throttle({ default: { limit: 300, ttl: 60000 } })
   @Post()
   create(@Req() req: any, @Body() body: any) {
     return this.uploads.createUpload(this.caller(req), body);

@@ -4,6 +4,8 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { StorageService } from '../storage/storage.service';
 import { ChatbotsService } from '../chatbots/chatbots.service';
+import { DocumentTrackerService } from '../document-tracker/document-tracker.service';
+import { TRACKER_FILE_MAX_BYTES } from '../document-tracker/tracker-rules';
 import { KnowledgeBase, KnowledgeBaseDocument } from '../chatbots/schemas/knowledge-base.schema';
 import {
   IMAGE_TYPES,
@@ -30,6 +32,7 @@ export function cleanFileName(name: unknown): string {
 export class UploadsService implements OnModuleInit {
   private purposes: Record<string, UploadPurpose> = {};
   private chatbots!: ChatbotsService;
+  private tracker!: DocumentTrackerService;
 
   constructor(
     private storage: StorageService,
@@ -39,6 +42,7 @@ export class UploadsService implements OnModuleInit {
 
   onModuleInit() {
     this.chatbots = this.moduleRef.get(ChatbotsService, { strict: false });
+    this.tracker = this.moduleRef.get(DocumentTrackerService, { strict: false });
     this.purposes = {
       // Photos + a PDF brochure on a chatbot knowledge entry (public).
       'chatbot-knowledge': {
@@ -65,6 +69,18 @@ export class UploadsService implements OnModuleInit {
           requireAdmin(caller);
           return `services/${safeId(input.serviceId || 'general', 'serviceId')}/${SERVICE_MEDIA_TYPES[contentType]?.folder || 'files'}/`;
         },
+      },
+      // Document Expiry & Renewal Tracker files — private, 25 MB, PDF or
+      // photo (what AI can read). Only the tracker's owner (or an admin for
+      // them); plan limits checked before the upload is signed.
+      'tracker-document': {
+        bucket: 'private',
+        types: Object.fromEntries(Object.entries({ ...PDF_TYPES, ...IMAGE_TYPES })
+          .filter(([type]) => type !== 'image/gif' && type !== 'image/bmp')
+          .map(([type, t]) => [type, { ext: t.ext, maxBytes: TRACKER_FILE_MAX_BYTES }])),
+        folder: async ({ caller, input }) => this.tracker.ownerFolder(safeId(input.serviceId, 'serviceId'), caller),
+        beforeUpload: async ({ caller, input }) => this.tracker.assertCanUpload(String(input.serviceId), caller, Number(input.size) || 0),
+        inUse: async (key) => this.tracker.fileInUse(key),
       },
       // A user's own documents (ID, trade licence…) — private.
       'user-document': {
@@ -112,7 +128,7 @@ export class UploadsService implements OnModuleInit {
     if (!Number.isFinite(size) || size <= 0) throw new BadRequestException('The file is empty');
     if (size > rule.maxBytes) throw new BadRequestException(`This file is too large (max ${Math.round(rule.maxBytes / MB)} MB)`);
 
-    const ctx: UploadContext = { caller, input: body || {}, contentType };
+    const ctx: UploadContext = { caller, input: { ...(body || {}), size }, contentType };
     const folder = await purpose.folder(ctx);
     if (purpose.beforeUpload) await purpose.beforeUpload(ctx);
 

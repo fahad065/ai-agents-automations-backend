@@ -16,6 +16,7 @@ import { ActivityLog, ActivityLogDocument, ActivityAction, ActorRole } from '../
 import { EmailService } from '../email/email.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { DocumentsService } from '../documents/documents.service';
+import { DocumentTrackerService } from '../document-tracker/document-tracker.service';
 
 export type DeletionMode = 'instant' | 'scheduled';
 
@@ -42,6 +43,7 @@ export class AccountDeletionService {
     private activityLogsService: ActivityLogsService,
     private documentsService: DocumentsService,
     private storage: StorageService,
+    private trackerService: DocumentTrackerService,
   ) {}
 
   // ─── Request / cancel ──────────────────────────────────────
@@ -180,6 +182,11 @@ export class AccountDeletionService {
     docs.addRow(['Document type', 'File type', 'Size (bytes)', 'Uploaded', 'File link']);
     documents.forEach((d: any) => docs.addRow([d.documentType, d.fileType, d.fileSize, d.uploadedAt, `${d.fileName || 'file'} (stored privately — open it from Profile → Documents)`]));
 
+    const tracked = await this.trackerService.exportForUser(userId);
+    const tsheet = wb.addWorksheet('Tracked Documents');
+    tsheet.addRow(['Name', 'Category', 'Holder', 'Holder email', 'Number', 'Issuer', 'Issue date', 'Expiry date', 'Renewal date', 'Notice days', 'Status', 'File', 'Added']);
+    tracked.forEach((t: any) => tsheet.addRow([t.title, t.category, t.holderName, t.holderEmail, t.documentNumber, t.issuer, t.issueDate, t.expiryDate, t.renewalDate, t.noticeDays, t.status, t.fileName ? `${t.fileName} (stored privately — open it from the tracker)` : '', t.createdAt]));
+
     const logs = wb.addWorksheet('Activity Log');
     logs.addRow(['Action', 'Module', 'Description', 'Date']);
     activityLogs.forEach((l: any) => logs.addRow([l.action, l.entityType, l.description, l.createdAt]));
@@ -284,6 +291,8 @@ export class AccountDeletionService {
       this.notificationModel.deleteMany({ userId: uid }),
       // Uploaded identity/business documents (and their stored files).
       this.documentsService.purgeAllForUser(uid.toString()),
+      // Document tracker entries and their files.
+      this.trackerService.purgeForUser(uid.toString()),
       // Every chatbot's uploaded knowledge-base photos and PDFs.
       ...chatbotIds.map((id: Types.ObjectId) => this.storage.deletePrefix('public', `chatbots/${id.toString()}/`)),
     ]);

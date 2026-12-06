@@ -9,3 +9,4 @@ results-agent.txt
 results-*.txt
 fake-s3.log
 python.log
+fake-ai.log

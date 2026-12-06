@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import { BillingService, PaymentKind } from './billing.service';
 import { BillingStatus, BillingType } from './schemas/billing.schema';
 import { EmailService } from '../email/email.service';
+import { escapeHtml } from '../email/escape-html';
 import { ServicesService } from '../services/services.service';
 import {
   UserService, UserServiceDocument, UserServiceStatus, UserServiceType,
@@ -116,7 +117,8 @@ export class SubscriptionBillingService {
     dto: { kind: PaymentKind; transactionRef: string; notes?: string },
   ): Promise<{ ok: true }> {
     if (!['setup', 'monthly', 'upgrade'].includes(dto?.kind)) throw new BadRequestException('Unknown payment kind');
-    if (!dto.transactionRef?.trim()) throw new BadRequestException('Enter the transfer reference');
+    if (typeof dto.transactionRef !== 'string' || !dto.transactionRef.trim()) throw new BadRequestException('Enter the transfer reference');
+    dto = { ...dto, transactionRef: dto.transactionRef.trim().slice(0, 120), notes: typeof dto.notes === 'string' ? dto.notes.slice(0, 1000) : undefined };
     if (dto.kind === 'upgrade' && row.plan?.tier !== 'basic') {
       throw new BadRequestException('This service is already on Pro or Custom — nothing to upgrade to.');
     }
@@ -141,11 +143,11 @@ export class SubscriptionBillingService {
 
     await this.emailService.sendAdminAlert(
       `💰 Payment notification — ${row.name}`,
-      `Service: ${row.name} (${row.type}, ${id})<br>
+      `Service: ${escapeHtml(row.name)} (${row.type}, ${id})<br>
        Kind: ${dto.kind}<br>
-       Amount: ${row.plan?.currency || 'USD'} ${amount}<br>
-       Transaction Ref: ${dto.transactionRef}<br>
-       Notes: ${dto.notes || 'none'}<br><br>
+       Amount: ${escapeHtml(row.plan?.currency || 'USD')} ${amount}<br>
+       Transaction Ref: ${escapeHtml(dto.transactionRef)}<br>
+       Notes: ${escapeHtml(dto.notes || 'none')}<br><br>
        Go to the admin dashboard to confirm and activate.`,
     );
     return { ok: true };

@@ -308,6 +308,11 @@ export class PipelineServicesService {
   async runPipeline(id: string, userId: string): Promise<any> {
     const row: any = await this.model.findOne(this.ownFilter(id, userId)).lean();
     if (!row) throw new NotFoundException('Service not found');
+    // The document tracker has no "run": it reads each document as it's
+    // added and sends reminders on its own.
+    if (row.config?.pipelineType === 'document_tracker') {
+      throw new BadRequestException('This automation works on its own — add documents in the Documents tab.');
+    }
     if (!RUNNABLE.includes(row.status)) {
       throw new BadRequestException(row.status === UserServiceStatus.PAST_DUE
         ? 'Your trial has ended — renew to keep running this service.'

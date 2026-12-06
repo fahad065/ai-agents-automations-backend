@@ -7,7 +7,7 @@ const old = new Date(NOW - 2 * 24 * 3600 * 1000);
 const fresh = new Date(NOW - 2 * 3600 * 1000);
 const lean = (rows: any[]) => ({ select: () => ({ lean: async () => rows }) });
 
-function make(objects: Record<string, { key: string; lastModified: Date }[]>, rows: { kb?: any[]; services?: any[]; docs?: any[] } = {}) {
+function make(objects: Record<string, { key: string; lastModified: Date }[]>, rows: { kb?: any[]; services?: any[]; docs?: any[]; tracked?: any[] } = {}) {
   const storage: any = {
     isConfigured: () => true,
     listObjects: jest.fn(async (_kind: string, prefix: string) => objects[prefix] || []),
@@ -18,6 +18,7 @@ function make(objects: Record<string, { key: string; lastModified: Date }[]>, ro
     { find: () => lean(rows.kb || []) } as any,
     { find: () => lean(rows.services || []) } as any,
     { find: () => lean(rows.docs || []) } as any,
+    { find: () => lean(rows.tracked || []) } as any,
   );
   return { svc, storage };
 }
@@ -83,5 +84,18 @@ describe('StorageCleanupService (daily stray-upload clean-up)', () => {
     (svc as any).knowledgeModel = { find: () => ({ select: () => ({ lean: async () => { throw new Error('db down'); } }) }) };
     await svc.run();
     expect(storage.deleteKeys).not.toHaveBeenCalled();
+  });
+  it('never deletes a document tracker file that a tracked document uses', async () => {
+    const old = new Date(Date.now() - 3 * 86400000);
+    const keep = 'users/u1/tracker/s1/abc.pdf';
+    const stray = 'users/u1/tracker/s1/stray.pdf';
+    const { svc, storage } = make(
+      { 'users/': [{ key: keep, lastModified: old }, { key: stray, lastModified: old }, ...Array.from({ length: 8 }, (_, n) => ({ key: `users/u1/documents/${n}.pdf`, lastModified: old }))] },
+      { tracked: [{ fileKey: keep }], docs: Array.from({ length: 8 }, (_, n) => ({ storageKey: `users/u1/documents/${n}.pdf` })) },
+    );
+    await svc.cleanUp();
+    const deleted = storage.deleteKeys.mock.calls.flatMap((c: any[]) => c[1]);
+    expect(deleted).toContain(stray);
+    expect(deleted).not.toContain(keep);
   });
 });

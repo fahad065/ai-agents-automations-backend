@@ -392,6 +392,12 @@ export class PipelineConfig {
 
   @Prop({ default: 0 })
   totalCost: number;
+
+  // Document Expiry & Renewal Tracker only (pipelineType 'document_tracker'):
+  // settings {timezone, reminderOffsets, overdueWeekly, monthlyReport,
+  // reminderHour}, usage {month, imports}, lastDigestDate, lastMonthlyReport.
+  @Prop({ type: Object })
+  tracker?: Record<string, any>;
 }
 
 @Schema({ timestamps: true, collection: 'userservices' })

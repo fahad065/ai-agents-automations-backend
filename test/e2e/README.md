@@ -29,8 +29,9 @@ npm run build
 # frontend repo (separate terminal)
 npm run build && npx next start -p 3410
 # backend repo
-bash test/e2e/run.sh restaurant   # or: gym, clinic, agent
-# agent also starts the Python job service from ../logicmate-python-services
+bash test/e2e/run.sh restaurant   # or: gym, clinic, agent, tracker
+# agent and tracker also start the Python job service from ../logicmate-python-services
+# (tracker also starts fake-ai.cjs on :4590 — Python uses it only with APP_ENV=test)
 # (PYTHON_BIN=<python with its requirements installed>, default python3)
 ```
 

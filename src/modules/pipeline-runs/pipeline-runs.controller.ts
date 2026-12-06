@@ -55,10 +55,14 @@ import { Public } from '../auth/decorators/public.decorator';
       @Query('status') status?: string,
       @Query('page') page?: string,
       @Query('limit') limit?: string,
+      @Query('userserviceId') userserviceId?: string,
     ) {
       const isAdmin = req.user.role === 'admin';
+      // A customer only ever sees their own runs (userId filter), even when
+      // asking for one service's runs.
       return this.service.findAll({
         userId: isAdmin ? undefined : req.user._id.toString(),
+        userserviceId,
         moduleType,
         status,
         page: page ? parseInt(page) : 1,

@@ -42,10 +42,19 @@
   work permits, supplier and client contracts, leases, permits, vehicle registrations, equipment servicing, inspections
   and warranties. Most teams keep the dates in a spreadsheet until one is missed: a fine, a lapsed insurance policy, an
   uncertified worker on site, or a contract that quietly renewed itself for another year.</p>
-  <p>The tracker takes that job off your team. Upload your documents as PDFs or phone photos; your own AI key reads the
+  <p>The tracker takes that job off your team. Bring your documents in whichever way suits you, as PDFs or photos; your own AI key reads the
   document type, who or what it belongs to, the number and every important date, and you confirm them. From then on it
   emails reminders before every expiry and warns you before each contract's cancel-by date, so nothing is missed and
   nothing renews without your say. It works for any business, in any country.</p>
+
+  <h3>Bring your documents in — any way you like</h3>
+  <table>
+    <thead><tr><th>How</th><th>What happens</th><th>Plans</th></tr></thead>
+    <tr><td>Upload files, a folder or a ZIP</td><td style="text-align:left">Drag in many files at once, a whole folder from your computer, or a ZIP of your archive</td><td>All plans</td></tr>
+    <tr><td>Import your spreadsheet</td><td style="text-align:left">Bring your existing Excel/CSV list of documents and dates across in one go — attach files later if you like</td><td>All plans</td></tr>
+    <tr><td>Forward by email</td><td style="text-align:left">Each tracker has its own private email address. Forward emails with attachments from Outlook or Gmail — or set an auto-forward rule — and the attachments are imported. Only senders you allow are accepted.</td><td>All plans</td></tr>
+    <tr><td>Connect Google Drive, OneDrive or SharePoint</td><td style="text-align:left">Choose the folders to watch. They are checked every hour and new or changed documents are imported automatically. Read-only access, only to the folders you choose.</td><td>Pro &amp; Custom</td></tr>
+  </table>
 
   <h3>What it handles for you</h3>
   <div class="grid">
@@ -69,7 +78,7 @@
 
   <h3>How it works</h3>
   <ol>
-    <li><b>Upload your documents</b> — PDFs or phone photos, one at a time or many at once.</li>
+    <li><b>Bring your documents in</b> — upload, import a spreadsheet, forward by email, or connect a drive on Pro.</li>
     <li><b>Check the details</b> — AI reads the type, holder and dates; you confirm or correct them.</li>
     <li><b>Get reminded on time</b> — before every expiry and cancel-by date, plus weekly while anything is overdue.</li>
     <li><b>Renew and repeat</b> — mark it renewed, upload the new one, and the countdown starts again.</li>
@@ -82,6 +91,9 @@
     <thead><tr><th></th><th>Basic</th><th>Pro</th><th>Custom</th></tr></thead>
     <tr><td>Price</td><td>$29/mo<br><span class="muted">or $23/mo billed annually</span></td><td>$59/mo<br><span class="muted">or $47/mo billed annually</span></td><td>Contact us</td></tr>
     <tr><td>Documents tracked at a time</td><td>Up to 100</td><td>Up to 1,000</td><td>More than 1,000</td></tr>
+    <tr><td>Upload files, folders or ZIPs; spreadsheet import</td><td>Included</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Forward documents by email (Outlook, Gmail)</td><td>Included</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Auto-import from Google Drive, OneDrive and SharePoint</td><td>—</td><td>Included</td><td>Included</td></tr>
     <tr><td>AI reads PDFs and photos (your own AI key)</td><td>Included</td><td>Included</td><td>Included</td></tr>
     <tr><td>Reminders at 90, 60, 30 and 7 days and on the day</td><td>Included</td><td>Included</td><td>Included</td></tr>
     <tr><td>Weekly alerts while anything is overdue</td><td>Included</td><td>Included</td><td>Included</td></tr>
@@ -125,9 +137,16 @@
   </div>
 
   <div class="keep">
-  <h3>Security</h3>
+  <h3>Security &amp; storage of your documents</h3>
   <ul>
-    <li>Document files are stored in a private, encrypted bucket and only open through short-lived links for your account.</li>
+    <li><b>Private storage:</b> every file is kept in a private Cloudflare R2 storage bucket, encrypted at rest, that is
+      never publicly reachable — there is no public link to any document.</li>
+    <li><b>5-minute links:</b> a file opens only when you (or our support team, at your request) are signed in, through a
+      link made for that one request that expires after 5 minutes.</li>
+    <li><b>Separated per customer:</b> files are stored under your own account and are never visible to any other customer.</li>
+    <li><b>Email import</b> only accepts attachments from the senders you allow; anything else is rejected.</li>
+    <li><b>Drive connections</b> are read-only, limited to the folders you choose, stored encrypted, and can be disconnected at any time.
+      The tracker never changes, moves or deletes anything in your drive.</li>
     <li>Your AI key is stored encrypted (AES-256) and used only to read your own documents.</li>
     <li>Reminders come from <b>noreply@logicmate.io</b> and go only to you and the people you add.</li>
     <li>LogicMate never uses your documents to train any AI model, and never sells your data.</li>
@@ -151,6 +170,8 @@
     <li>Every document you upload and every date you track stays your property.</li>
     <li>Documents often contain personal details (IDs, passports, certificates). Only you and the people you add as
       document holders see reminders about them; files are never shared with anyone else.</li>
+    <li>When you delete a document, it is removed from storage straight away; files left over from an upload that was
+      never saved are cleaned up automatically within a day.</li>
     <li>Download everything as CSV or delete your account any time from Settings, or email <b>hello@logicmate.io</b>.
       Deleting your account deletes every file. Our Privacy Policy and Terms of Service are at logicmate.io.</li>
   </ul>

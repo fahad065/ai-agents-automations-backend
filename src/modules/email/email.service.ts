@@ -783,9 +783,9 @@ export class EmailService {
   // The PDF is attached; it's also downloadable from the bot's Billing tab.
   async sendInvoiceEmail(
     user: { name: string; email: string },
-    data: { chatbotId: string; serviceName: string; invoiceNumber: string; amount: number; currency: string; filename: string; pdf: Buffer },
+    data: { billingPath: string; serviceName: string; invoiceNumber: string; amount: number; currency: string; filename: string; pdf: Buffer },
   ): Promise<void> {
-    const billingUrl = `${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/chatbots/${data.chatbotId}?tab=billing`;
+    const billingUrl = `${process.env.FRONTEND_URL || 'https://www.logicmate.io'}${data.billingPath}`;
     const html = this.base(`
       <div style="padding:40px 36px;text-align:center;">
         <div style="font-size:48px;margin-bottom:12px;">🧾</div>

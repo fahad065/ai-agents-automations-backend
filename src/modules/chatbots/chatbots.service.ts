@@ -13,7 +13,7 @@ import { ApiKeysService } from '../api-keys/api-keys.service';
 import { ApiKeyProvider } from '../api-keys/schemas/api-key.schema';
 import { embeddingProviderFor, getEmbeddingVector, isChatCapableProvider, listChatModels } from '../api-keys/ai-provider.util';
 import { BillingService } from '../billing/billing.service';
-import { BillingStatus, BillingType } from '../billing/schemas/billing.schema';
+import { SubscriptionBillingService } from '../billing/subscription-billing.service';
 import { EmailService } from '../email/email.service';
 import { ServicesService } from '../services/services.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
@@ -69,6 +69,7 @@ export class ChatbotsService {
     private servicesService: ServicesService,
     private activityLogsService: ActivityLogsService,
     private storageService: StorageService,
+    private subscriptionBilling: SubscriptionBillingService,
   ) {}
 
   // Every new chatbot starts a 30-day free trial automatically — no admin
@@ -734,197 +735,31 @@ export class ChatbotsService {
 
   // ── Pricing & billing (admin-set, manual bank-transfer payment) ────────
 
-  // Admin only — sets what this specific chatbot costs. No fixed public
-  // tiers yet: every deal is priced by hand until real patterns emerge.
+  // Billing is shared with agents/automations (SubscriptionBillingService);
+  // these keep the chatbot routes and return the chatbot view.
   async updatePricing(
     id: string,
     dto: { setupFee?: number; monthlyFee?: number; currency?: string; trialEndsAt?: string; notes?: string; tier?: 'basic' | 'pro' | 'custom' },
   ): Promise<ChatbotView> {
     const chatbot = await this.findOneAdmin(id);
-
-    if (dto.setupFee !== undefined) chatbot.set('plan.setupFee', dto.setupFee);
-    if (dto.monthlyFee !== undefined) chatbot.set('plan.monthlyFee', dto.monthlyFee);
-    if (dto.currency !== undefined) chatbot.set('plan.currency', dto.currency);
-    if (dto.tier !== undefined) chatbot.set('plan.tier', dto.tier);
-    if (dto.trialEndsAt !== undefined) chatbot.trialEndDate = new Date(dto.trialEndsAt);
-    if (dto.notes !== undefined) chatbot.adminNotes = dto.notes;
-
-    // A setup fee on a trial bot means it now owes that payment: it stops
-    // answering (past_due) until an admin confirms the setup payment.
-    // Changing only the tier or the monthly price never ends the trial.
-    if (chatbot.status === UserServiceStatus.TRIAL && dto.setupFee !== undefined && dto.setupFee > 0) {
-      chatbot.status = UserServiceStatus.PAST_DUE;
-    }
-
-    return toChatbotView(await chatbot.save(), true);
+    return toChatbotView(await this.subscriptionBilling.updatePricing(chatbot as any, dto), true);
   }
 
-  // Best-effort lookup of this chatbot's template's Pro-tier monthly price,
-  // via its services doc's pricingTiers (see backend CLAUDE.md's "Tiered
-  // chatbot pricing" section). Returns null if the template has no known
-  // module mapping (e.g. 'custom') or the module/pricingTiers can't be
-  // found — callers fall back to leaving monthlyFee untouched rather than
-  // guessing, same defensive pattern create() already uses for moduleSlug.
-  private async resolveProMonthlyPrice(chatbot: ChatbotUserServiceDocument): Promise<number | null> {
-    const serviceId: any = chatbot.serviceId;
-    const slug = serviceId?.slug || (serviceId ? String(serviceId) : undefined);
-    if (!slug) return null;
-    try {
-      const module = await this.servicesService.findOne(slug);
-      const proTier = module.pricing?.tiers?.find((t: any) => t.key === 'pro');
-      return proTier?.monthly ?? null;
-    } catch (err) {
-      this.logger.warn(`resolveProMonthlyPrice() couldn't load module "${slug}": ${err?.message}`);
-      return null;
-    }
-  }
-
-  // Customer calls this after making the bank transfer — or, for
-  // kind:'upgrade', after deciding they want Pro (see backend CLAUDE.md's
-  // "Self-serve Basic->Pro upgrade" section). Creates a PENDING billing
-  // record and alerts the admin — mirrors the existing /users/notify-payment
-  // pattern used for agents/automations. Admin still does the actual
-  // tier-flip via confirmPayment below; this only files the request.
   async notifyPayment(
     chatbotId: string,
     userId: string,
     dto: { kind: 'setup' | 'monthly' | 'upgrade'; transactionRef: string; notes?: string },
   ): Promise<{ ok: true }> {
     const chatbot = await this.findOne(chatbotId, userId);
-
-    if (dto.kind === 'upgrade' && chatbot.plan?.tier !== 'basic') {
-      throw new BadRequestException('This chatbot is already on Pro or Custom — nothing to upgrade to.');
-    }
-
-    const proPrice = dto.kind === 'upgrade' ? await this.resolveProMonthlyPrice(chatbot) : null;
-    const amount =
-      dto.kind === 'setup' ? chatbot.plan.setupFee
-      : dto.kind === 'upgrade' ? (proPrice ?? chatbot.plan.monthlyFee)
-      : chatbot.plan.monthlyFee;
-    const kindLabel = dto.kind === 'setup' ? 'Setup fee' : dto.kind === 'upgrade' ? 'Tier upgrade (Basic → Pro)' : 'Monthly fee';
-
-    await this.billingService.create({
-      userId,
-      userserviceId: chatbotId,
-      moduleType: 'chatbot',
-      moduleName: chatbot.name,
-      amount,
-      description: `${kindLabel} — ${chatbot.name} — ref ${dto.transactionRef}${dto.notes ? ` — ${dto.notes}` : ''}`,
-      type: dto.kind === 'setup' ? BillingType.SETUP : BillingType.SUBSCRIPTION,
-      status: BillingStatus.PENDING,
-      kind: dto.kind,
-      transactionRef: dto.transactionRef,
-    });
-
-    await this.emailService.sendAdminAlert(
-      `💰 Chatbot payment notification — ${chatbot.name}`,
-      `Chatbot: ${chatbot.name} (${chatbotId})<br>
-       Kind: ${dto.kind}<br>
-       Amount: ${chatbot.plan.currency} ${amount}<br>
-       Transaction Ref: ${dto.transactionRef}<br>
-       Notes: ${dto.notes || 'none'}<br><br>
-       Go to admin dashboard to confirm and activate.`,
-    );
-
-    return { ok: true };
+    return this.subscriptionBilling.notifyPayment(chatbot as any, userId, dto);
   }
 
-  // Admin only — confirms a payment was received and activates billing.
-  // kind:'upgrade' flips billing.tier to 'pro' and (best-effort) updates
-  // monthlyFee to the template's real Pro price — see resolveProMonthlyPrice
-  // above. If the price can't be resolved, the tier still flips (the
-  // business intent — approve the upgrade — is unambiguous) but monthlyFee
-  // is left as-is, same as every other admin-set-by-hand field here; the
-  // admin can still correct it manually via the pricing editor above.
   async confirmPayment(
     id: string,
     dto: { kind: 'setup' | 'monthly' | 'upgrade'; billingRecordId?: string },
   ): Promise<ChatbotView> {
     const chatbot = await this.findOneAdmin(id);
-    const now = new Date();
-
-    if (dto.kind === 'setup') chatbot.status = UserServiceStatus.ACTIVE;
-
-    if (dto.kind === 'upgrade') {
-      chatbot.set('plan.tier', 'pro');
-      const proPrice = await this.resolveProMonthlyPrice(chatbot);
-      if (proPrice !== null) chatbot.set('plan.monthlyFee', proPrice);
-    }
-
-    if (chatbot.plan.monthlyFee > 0) {
-      const next = new Date(now);
-      next.setDate(next.getDate() + 30);
-      chatbot.nextRenewalDate = next;
-      chatbot.status = UserServiceStatus.ACTIVE;
-    }
-
-    const saved = await chatbot.save();
-    await this.recordPaymentAndInvoice(saved, dto.kind, dto.billingRecordId, now);
-    return toChatbotView(saved, true);
-  }
-
-  // The admin saw the money arrive: mark the customer's "I've paid" record
-  // PAID — or, if they never submitted one, record the payment now — then
-  // issue its invoice and email it. Invoicing is best-effort: a failure
-  // there never undoes the confirmation itself.
-  private async recordPaymentAndInvoice(
-    chatbot: ChatbotUserServiceDocument, kind: 'setup' | 'monthly' | 'upgrade', billingRecordId: string | undefined, now: Date,
-  ): Promise<void> {
-    const id = String(chatbot._id);
-    const tierName = chatbot.plan?.tier === 'pro' ? 'Pro' : chatbot.plan?.tier === 'custom' ? 'Custom' : 'Basic';
-    const amount = kind === 'setup' ? chatbot.plan?.setupFee || 0 : chatbot.plan?.monthlyFee || 0;
-
-    let record = billingRecordId ? await this.billingService.findById(billingRecordId) : await this.billingService.findPending(id, kind);
-    if (record && String(record.userserviceId) !== id) record = null;
-    if (record) {
-      await this.billingService.updateStatus(String(record._id), BillingStatus.PAID);
-    } else {
-      if (!amount) return;
-      record = await this.billingService.create({
-        userId: chatbot.userId.toString(),
-        userserviceId: id,
-        moduleType: 'chatbot',
-        moduleName: chatbot.name,
-        amount,
-        description: `${kind === 'setup' ? 'Setup fee' : kind === 'upgrade' ? 'Tier upgrade (Basic → Pro)' : 'Monthly fee'} — ${chatbot.name} — confirmed by admin`,
-        type: kind === 'setup' ? BillingType.SETUP : BillingType.SUBSCRIPTION,
-        status: BillingStatus.PAID,
-        kind,
-      });
-    }
-    if (!record.amount) return;
-
-    try {
-      const serviceName = await this.serviceNameFor(chatbot);
-      const line = kind === 'setup'
-        ? `${serviceName} "${chatbot.name}" — one-time setup fee`
-        : kind === 'upgrade'
-          ? `${serviceName} "${chatbot.name}" — upgrade to the Pro plan, first month`
-          : `${serviceName} "${chatbot.name}" — ${tierName} plan, monthly fee`;
-      const periodEnd = kind === 'setup' ? undefined : chatbot.nextRenewalDate || undefined;
-      const issued = await this.billingService.issueInvoice(String(record._id), {
-        line, periodStart: periodEnd ? now : undefined, periodEnd,
-      });
-      const owner = await this.userModel.findById(chatbot.userId).select('name email').lean();
-      if (!owner) return;
-      // Rendered once, saved to the private bucket, then emailed.
-      const { filename, pdf } = await this.billingService.archiveInvoice(String(issued._id));
-      await this.emailService.sendInvoiceEmail(owner as any, {
-        chatbotId: id, serviceName, invoiceNumber: issued.invoiceNumber!, amount: issued.amount,
-        currency: issued.currency || 'USD', filename, pdf,
-      });
-    } catch (err: any) {
-      this.logger.error(`Invoice for chatbot ${id} (${kind}) failed: ${err?.message || err}`);
-    }
-  }
-
-  private async serviceNameFor(chatbot: ChatbotUserServiceDocument): Promise<string> {
-    try {
-      const svc: any = await this.servicesService.findOne(String(chatbot.serviceId));
-      return svc?.name || 'Chatbot';
-    } catch {
-      return 'Chatbot';
-    }
+    return toChatbotView(await this.subscriptionBilling.confirmPayment(chatbot as any, dto), true);
   }
 
   async getBillingHistory(chatbotId: string, userId: string, isAdmin: boolean) {

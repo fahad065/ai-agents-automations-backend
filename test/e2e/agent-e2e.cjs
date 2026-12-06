@@ -17,6 +17,7 @@ fs.mkdirSync(SHOTS, { recursive: true });
 const PIPELINE_SECRET = 'e2e-pipeline-secret';
 const OWNER = { name: 'Aisha Creator', email: `creator.${Date.now()}@agent.test`, password: 'Owner@12345' };
 const ADMIN = { name: 'Admin Tester', email: `admin.${Date.now()}@logicmate.test`, password: 'Admin@12345' };
+const OTHER = { name: 'Other Customer', email: `other.${Date.now()}@agent.test`, password: 'Other@12345' };
 
 const results = [];
 let section = '';
@@ -44,8 +45,8 @@ async function login(page, who) {
 }
 
 (async () => {
-  for (const u of [OWNER, ADMIN]) await api(null, 'POST', '/auth/register', u);
-  mongo(`db.users.updateMany({email:{$in:["${OWNER.email}","${ADMIN.email}"]}},{$set:{"auth.isEmailVerified":true}})`);
+  for (const u of [OWNER, ADMIN, OTHER]) await api(null, 'POST', '/auth/register', u);
+  mongo(`db.users.updateMany({email:{$in:["${OWNER.email}","${ADMIN.email}","${OTHER.email}"]}},{$set:{"auth.isEmailVerified":true}})`);
   mongo(`db.users.updateOne({email:"${ADMIN.email}"},{$set:{role:"admin"}})`);
   // Agents are added by hand in the Service Catalog — create one as admin.
   const adminTok = (await api(null, 'POST', '/auth/login', { email: ADMIN.email, password: ADMIN.password })).data.accessToken;
@@ -77,7 +78,6 @@ async function login(page, who) {
     await card.getByRole('button', { name: 'Start free trial' }).click();
     const dlg = page.getByRole('dialog');
     await dlg.getByRole('button', { name: /Set Up Service/ }).click();
-    await dlg.locator('input').nth(1).fill('Healthy home cooking');
     await page.screenshot({ path: path.join(SHOTS, 'agent-subscribe.png') });
     await dlg.getByRole('button', { name: /Start Free Trial/ }).click();
     await page.waitForURL(/\/dashboard\/modules/, { timeout: 15000 });
@@ -86,7 +86,7 @@ async function login(page, who) {
     const svc = mongo('db.services.findOne({slug:"selftest-agent"})._id.toString()');
     ok('stored in userservices as an agent linked to its catalog service', r.type === 'agent' && String(r.serviceId) === svc, `${r.type} ${r.serviceId}`);
     ok('30-day trial, basic plan priced from the catalog', r.status === 'trial' && Math.round((new Date(r.trialEndDate) - Date.now()) / 864e5) === 30 && r.plan.tier === 'basic' && r.plan.monthlyFee > 0, `fee=${r.plan.monthlyFee}`);
-    ok('pipeline settings in config', r.config.pipelineType === 'selftest' && r.config.niche === 'Healthy home cooking' && r.config.paused === false && r.config.schedule.frequency, JSON.stringify(r.config).slice(0, 160));
+    ok('pipeline settings in config', r.config.pipelineType === 'selftest' && r.config.paused === false && r.config.schedule.frequency, JSON.stringify(r.config).slice(0, 160));
     ok('no usermodules collection written', mongo('db.getCollectionNames().includes("usermodules") ? db.usermodules.countDocuments() : 0') === '0');
     ok('trial-started email sent', fs.readFileSync(path.join(E, 'calls.jsonl'), 'utf8').includes('trial'));
   }, page);
@@ -161,6 +161,83 @@ async function login(page, who) {
     const oldRoute = await api(null, 'PATCH', `/usermodules/${id}/record-run`, { cost: 0.5 }, { 'x-pipeline-secret': PIPELINE_SECRET });
     ok('old /usermodules route is gone', oldRoute.status === 404, `${oldRoute.status}`);
     ok('cost report lands', row(id).config.totalCost === 1.5, `cost=${row(id).config.totalCost}`);
+  });
+
+  section = 'Service page';
+  await step('My Services → the service → Runs tab', async () => {
+    await page.goto(`${FE}/dashboard/modules`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(800);
+    const side = await page.locator('[data-sidebar="sidebar"]').first().innerText().catch(() => '');
+    ok('no separate Run History item in the sidebar', !/Run History/.test(side), side.slice(0, 80));
+    await page.locator('div.rounded-xl', { hasText: 'Self-test Agent' }).getByTestId('open-service').last().click();
+    await page.waitForURL(new RegExp(`/dashboard/modules/${id}`), { timeout: 15000 });
+    ok('service page opens from My Services', (await page.locator('main').last().innerText()).includes('Self-test Agent'));
+    await page.getByTestId('tab-runs').click();
+    await page.getByTestId('runs-list').waitFor({ timeout: 10000 });
+    ok('Runs tab lists the run', /Self-test passed/.test(await page.getByTestId('runs-list').innerText()));
+    await page.getByTestId('runs-list').getByRole('button').first().click();
+    await page.getByTestId('run-log').waitFor();
+    await page.waitForTimeout(800);
+    const log = await page.getByTestId('run-log').innerText();
+    ok('run log shown inside the service page', log.split('\n').filter(Boolean).length === 2, log.slice(0, 120));
+    await page.screenshot({ path: path.join(SHOTS, 'agent-service-runs.png') });
+    await page.getByTestId('tab-billing').click();
+    await page.getByTestId('subscription-billing').waitFor({ timeout: 10000 });
+    const bill = await page.getByTestId('subscription-billing').innerText();
+    ok('Billing tab shows the plan and status', /Basic plan/.test(bill) && /USD 29\/mo/.test(bill), bill.slice(0, 120));
+    await page.goto(`${FE}/dashboard/pipeline-logs`);
+    await page.waitForURL(/\/dashboard\/modules$/, { timeout: 15000 });
+    ok('old Run History address opens My Services', /\/dashboard\/modules$/.test(page.url()), page.url());
+  }, page);
+
+  await step('privacy: another customer sees nothing', async () => {
+    const otherTok = (await api(null, 'POST', '/auth/login', { email: OTHER.email, password: OTHER.password })).data.accessToken;
+    const svc = await api(otherTok, 'GET', `/userservices/${id}`);
+    ok('cannot open someone else\'s service', svc.status === 404, `${svc.status}`);
+    const runs = await api(otherTok, 'GET', `/pipeline-runs?userserviceId=${id}`);
+    ok('cannot list someone else\'s runs', runs.status === 200 && runs.data.total === 0, JSON.stringify(runs.data).slice(0, 80));
+    const runId = mongo(`db.pipelineruns.findOne({agentId:ObjectId("${id}")}).runId`);
+    const one = await api(otherTok, 'GET', `/pipeline-runs/${runId}`);
+    ok('cannot read someone else\'s run log', one.status === 404 || one.status === 403, `${one.status}`);
+    const bill = await api(otherTok, 'GET', `/userservices/${id}/billing`);
+    ok('cannot read someone else\'s billing', bill.status === 404, `${bill.status}`);
+    const pay = await api(otherTok, 'POST', `/userservices/${id}/notify-payment`, { kind: 'monthly', transactionRef: 'X' });
+    ok('cannot file a payment on someone else\'s service', pay.status === 404, `${pay.status}`);
+    const big = await api(token, 'GET', `/pipeline-runs?userserviceId=${id}&limit=100000`);
+    ok('run list page size is capped', big.status === 200 && big.data.limit === 100, `${big.data.limit}`);
+    const bad = await api(token, 'GET', `/pipeline-runs?userserviceId=not-an-id`);
+    ok('a malformed service id returns nothing', bad.status === 200 && bad.data.total === 0);
+  });
+
+  section = 'Billing';
+  await step('bank-transfer payment, same as chatbots', async () => {
+    const b = await api(token, 'GET', `/userservices/${id}/billing`);
+    ok('billing: plan, price and empty history', b.status === 200 && b.data.billing.tier === 'basic' && b.data.billing.monthlyFee === 29 && b.data.history.length === 0 && b.data.billing.notes === undefined, JSON.stringify(b.data).slice(0, 140));
+    const noRef = await api(token, 'POST', `/userservices/${id}/notify-payment`, { kind: 'monthly', transactionRef: ' ' });
+    ok('a payment needs a reference', noRef.status === 400);
+    const n = await api(token, 'POST', `/userservices/${id}/notify-payment`, { kind: 'monthly', transactionRef: 'TX-AGENT-1' });
+    ok('customer files "I\'ve paid" → pending row + admin alert', n.status === 201 && mongo(`db.billings.countDocuments({userserviceId:ObjectId("${id}"),status:"pending",kind:"monthly",transactionRef:"TX-AGENT-1"})`) === '1');
+    const selfConfirm = await api(token, 'POST', `/userservices/${id}/confirm-payment`, { kind: 'monthly' });
+    ok('a customer cannot confirm their own payment', selfConfirm.status === 403);
+    const selfPrice = await api(token, 'PATCH', `/userservices/${id}/pricing`, { monthlyFee: 1 });
+    ok('a customer cannot change their price', selfPrice.status === 403 && row(id).plan.monthlyFee === 29);
+    const adminToken = (await api(null, 'POST', '/auth/login', { email: ADMIN.email, password: ADMIN.password })).data.accessToken;
+    const c = await api(adminToken, 'POST', `/userservices/${id}/confirm-payment`, { kind: 'monthly' });
+    await new Promise((res) => setTimeout(res, 1200));
+    const paid = JSON.parse(mongo(`JSON.stringify(db.billings.findOne({userserviceId:ObjectId("${id}"),kind:"monthly"}))`));
+    ok('admin confirms → active, next renewal in 30 days', c.status === 201 && row(id).status === 'active' && Math.round((new Date(row(id).nextRenewalDate) - Date.now()) / 864e5) === 30);
+    ok('the pending row becomes PAID with an invoice number', paid.status === 'paid' && /^LM-\d{4}-\d{4}$/.test(paid.invoiceNumber || ''), `${paid.status} ${paid.invoiceNumber}`);
+    ok('invoice email links to the service\'s Billing tab', fs.readFileSync(path.join(E, 'calls.jsonl'), 'utf8').includes(`/dashboard/modules/${id}?tab=billing`));
+    const inv = await fetch(`${API}/billing/${paid._id.$oid || paid._id}/invoice`, { headers: { authorization: `Bearer ${token}` } });
+    ok('customer downloads the invoice PDF', inv.status === 200 && (inv.headers.get('content-type') || '').includes('pdf'), `${inv.status}`);
+    const pr = await api(adminToken, 'PATCH', `/userservices/${id}/pricing`, { monthlyFee: 35, notes: 'deal' });
+    ok('admin sets a price by hand', pr.status === 200 && row(id).plan.monthlyFee === 35 && row(id).adminNotes === 'deal');
+    const cb = await api(token, 'GET', `/userservices/${id}/billing`);
+    ok('deal notes never shown to the customer', cb.data.billing.notes === undefined);
+  });
+
+  section = 'Runs';
+  await step('unpaid service', async () => {
     mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{status:"past_due"}})`);
     const blocked = await api(token, 'POST', `/userservices/${id}/run`);
     ok('an unpaid (past_due) service cannot run', blocked.status === 400 && /trial has ended/i.test(blocked.data.message), blocked.data.message);

@@ -11,6 +11,16 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-06 — Shared subscription billing; one page per agent/automation; tracker content
+
+- **Billing for every service type:** new `SubscriptionBillingService` (billing module) holds the manual bank-transfer flow that used to live inside `ChatbotsService` — set price (admin), "I've paid" (owner, PENDING row + admin alert), confirm (admin: active, +30 days, PAID row, numbered invoice PDF archived + emailed), upgrade Basic→Pro at the catalog's Pro price. Chatbots delegate to it (routes unchanged); agents/automations got `GET :id/billing`, `POST :id/notify-payment`, admin `PATCH :id/pricing` + `POST :id/confirm-payment` on `/userservices`. Invoice email links to the right Billing tab for either type.
+- **Subscribe** takes `tier` and prices from `pricing.tiers`.
+- **Runs per service:** `GET /pipeline-runs?userserviceId=` (still limited to the caller's own runs; page size clamped 1–100; malformed id → empty). Admin may read any agent/automation (`GET /userservices/:id`) for support; edits stay owner-only.
+- **Tests:** unit + `subscription-billing.service.spec.ts`; agent e2e covers the service page, runs + log, billing (notify, confirm, invoice, price by hand, notes hidden) and privacy (another customer gets 404/empty everywhere).
+- **Document Expiry & Renewal Tracker:** brochure `docs/brochures/document-expiry-tracker.html` (import methods, private R2 storage with 5-minute links, document-limit explanation).
+
+---
+
 ## 2026-12-04 — Agents/automations start from scratch; Python job service; secrets fail closed
 
 Owner decisions: quick event-driven automation steps run in this backend, heavy work in the Python service (rebuilt as a job service — see its CLAUDE.md); remove all YouTube and Instagram agent code from backend and Python; build new agents/automations from scratch.

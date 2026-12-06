@@ -135,18 +135,26 @@ export class PipelineRunsService {
 
   async findAll(options: {
     userId?: string;
+    userserviceId?: string;
     moduleType?: string;
     status?: string;
     page?: number;
     limit?: number;
   }) {
-    const { userId, moduleType, status, page = 1, limit = 10 } = options;
+    const { userId, userserviceId, moduleType, status } = options;
+    // Clamp paging so a caller can't ask for everything at once.
+    const page = Math.max(1, Math.floor(Number(options.page) || 1));
+    const limit = Math.min(100, Math.max(1, Math.floor(Number(options.limit) || 10)));
     const skip = (page - 1) * limit;
 
     const filter: any = { isDeleted: false };
     if (userId) filter.userId = new Types.ObjectId(userId);
-    if (moduleType) filter.moduleType = moduleType;
-    if (status) filter.status = status;
+    if (userserviceId !== undefined) {
+      if (!Types.ObjectId.isValid(userserviceId)) return { data: [], total: 0, page, limit, pages: 0 };
+      filter.agentId = new Types.ObjectId(userserviceId);
+    }
+    if (typeof moduleType === 'string' && moduleType) filter.moduleType = moduleType;
+    if (typeof status === 'string' && status) filter.status = status;
 
     const [data, total] = await Promise.all([
       this.runModel

@@ -15,6 +15,7 @@ import { PipelineRunsService } from '../pipeline-runs/pipeline-runs.service';
 import { EmailService } from '../email/email.service';
 import { User, UserDocument } from '../users/schemas/user.schema';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
+import { SubscriptionBillingService, toSubscriptionBilling } from '../billing/subscription-billing.service';
 import { ApiKeysService } from '../api-keys/api-keys.service';
 import { ActivityAction, ActorRole } from '../activity-logs/schemas/activity-log.schema';
 
@@ -41,6 +42,7 @@ export class PipelineServicesService {
     private readonly emailService: EmailService,
     private readonly activityLogsService: ActivityLogsService,
     private readonly apiKeysService: ApiKeysService,
+    private readonly subscriptionBilling: SubscriptionBillingService,
   ) {}
 
   private ownFilter(id: string, userId: string) {
@@ -54,7 +56,7 @@ export class PipelineServicesService {
   // type and pipeline come from the catalog entry, not the request body.
   async subscribe(userId: string, data: {
     moduleId?: string; serviceId?: string; name?: string; niche?: string;
-    scheduleFrequency?: string; scheduleTime?: string;
+    scheduleFrequency?: string; scheduleTime?: string; tier?: string;
   }) {
     const serviceId = data.serviceId || data.moduleId;
     if (!serviceId || !Types.ObjectId.isValid(serviceId)) throw new BadRequestException('Choose a service to subscribe to.');
@@ -71,6 +73,10 @@ export class PipelineServicesService {
     if (existing) throw new BadRequestException('You already have this service.');
 
     const trialEndDate = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    // Basic/Pro when the catalog service has tiers; otherwise its one plan.
+    const tiers: any[] = service.pricing?.tiers || [];
+    const tier: 'basic' | 'pro' = data.tier === 'pro' && tiers.some((t) => t.key === 'pro') ? 'pro' : 'basic';
+    const monthlyFee = tiers.find((t) => t.key === tier)?.monthly ?? service.pricing?.monthly ?? 0;
     const frequency = ['daily', 'weekly'].includes(data.scheduleFrequency || '') ? data.scheduleFrequency : 'manual';
     const created = await this.model.create({
       userId: new Types.ObjectId(userId),
@@ -79,7 +85,7 @@ export class PipelineServicesService {
       name: (data.name || '').trim() || service.name,
       status: UserServiceStatus.TRIAL,
       trialEndDate,
-      plan: { tier: 'basic', monthlyFee: service.pricing?.monthly || 0, setupFee: 0, currency: 'USD' },
+      plan: { tier, monthlyFee, setupFee: 0, currency: 'USD' },
       config: {
         pipelineType: service.pipeline?.pipelineType || 'custom',
         pipelineCategory: service.pipeline?.pipelineCategory || 'standalone',
@@ -145,8 +151,11 @@ export class PipelineServicesService {
     return { data: rows.map(toPipelineView), total, page, limit, pages: Math.ceil(total / limit) };
   }
 
-  async findOne(id: string, userId: string) {
-    const row = await this.model.findOne(this.ownFilter(id, userId)).populate('serviceId', SERVICE_POPULATE).lean();
+  // A customer reads their own; an admin may read any (support).
+  async findOne(id: string, userId: string, isAdmin = false) {
+    const filter: any = this.ownFilter(id, userId);
+    if (isAdmin) delete filter.userId;
+    const row = await this.model.findOne(filter).populate('serviceId', SERVICE_POPULATE).lean();
     if (!row) throw new NotFoundException('Service not found');
     return toPipelineView(row);
   }
@@ -197,6 +206,42 @@ export class PipelineServicesService {
         description: `Cancelled "${row.name}"`,
       });
     }
+  }
+
+  // ── Billing (same manual bank-transfer flow as chatbots) ──
+
+  // The agent/automation row itself (a full document, so billing can save
+  // it). A customer only ever gets their own; an admin gets any.
+  private async billingRow(id: string, userId: string, isAdmin: boolean): Promise<UserServiceDocument> {
+    if (!Types.ObjectId.isValid(id)) throw new NotFoundException('Service not found');
+    const filter: any = { _id: new Types.ObjectId(id), ...PIPELINE_FILTER, isDeleted: false };
+    if (!isAdmin) filter.userId = new Types.ObjectId(userId);
+    const row = await this.anyServiceModel.findOne(filter);
+    if (!row) throw new NotFoundException('Service not found');
+    return row;
+  }
+
+  async getBilling(id: string, userId: string, isAdmin: boolean) {
+    const row = await this.billingRow(id, userId, isAdmin);
+    const history = await this.subscriptionBilling.history(id);
+    return { billing: toSubscriptionBilling(row, isAdmin), history };
+  }
+
+  async updatePricing(id: string, dto: any) {
+    const row = await this.billingRow(id, '', true);
+    const saved = await this.subscriptionBilling.updatePricing(row, dto || {});
+    return { billing: toSubscriptionBilling(saved, true) };
+  }
+
+  async notifyPayment(id: string, userId: string, dto: any) {
+    const row = await this.billingRow(id, userId, false);
+    return this.subscriptionBilling.notifyPayment(row, userId, dto || {});
+  }
+
+  async confirmPayment(id: string, dto: any) {
+    const row = await this.billingRow(id, '', true);
+    const saved = await this.subscriptionBilling.confirmPayment(row, dto || {});
+    return { billing: toSubscriptionBilling(saved, true) };
   }
 
   // ── Admin ─────────────────────────────────────────────────

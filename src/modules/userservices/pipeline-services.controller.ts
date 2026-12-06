@@ -60,9 +60,32 @@ export class PipelineServicesController {
     return this.service.runScheduledServices();
   }
 
+  // Billing — same flow as a chatbot's Billing tab.
+  @Get(':id/billing')
+  billing(@Req() req: any, @Param('id') id: string) {
+    return this.service.getBilling(id, req.user._id.toString(), req.user.role === 'admin');
+  }
+
+  @Patch(':id/pricing')
+  pricing(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+    this.service.assertAdmin(req.user.role);
+    return this.service.updatePricing(id, body);
+  }
+
+  @Post(':id/notify-payment')
+  notifyPayment(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+    return this.service.notifyPayment(id, req.user._id.toString(), body);
+  }
+
+  @Post(':id/confirm-payment')
+  confirmPayment(@Req() req: any, @Param('id') id: string, @Body() body: any) {
+    this.service.assertAdmin(req.user.role);
+    return this.service.confirmPayment(id, body);
+  }
+
   @Get(':id')
   findOne(@Req() req: any, @Param('id') id: string) {
-    return this.service.findOne(id, req.user._id.toString());
+    return this.service.findOne(id, req.user._id.toString(), req.user.role === 'admin');
   }
 
   @Patch(':id')

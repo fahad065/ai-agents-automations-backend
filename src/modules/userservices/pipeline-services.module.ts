@@ -9,6 +9,7 @@ import { User, UserSchema } from '../users/schemas/user.schema';
 import { Service, ServiceSchema } from '../services/schemas/service.schema';
 import { ApiKeysModule } from '../api-keys/api-keys.module';
 import { EmailModule } from '../email/email.module';
+import { BillingModule } from '../billing/billing.module';
 
 // Agents/automations on userservices (the userservices models themselves come
 // from the global UserServicesModule).
@@ -21,6 +22,7 @@ import { EmailModule } from '../email/email.module';
     ]),
     EmailModule,
     ApiKeysModule,
+    BillingModule,
   ],
   controllers: [PipelineServicesController],
   providers: [PipelineServicesService, PipelineServicesCron, PipelineRunsService],

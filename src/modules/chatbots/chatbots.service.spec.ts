@@ -72,7 +72,7 @@ function makeService(chatbot: any, userIsVerified = true, opts: { knowledgeBaseM
     billingService,
     emailService,
     servicesService,
-    activityLogsService, { deletePrefix: jest.fn(), deleteKeys: jest.fn(), isConfigured: () => false } as any);
+    activityLogsService, { deletePrefix: jest.fn(), deleteKeys: jest.fn(), isConfigured: () => false } as any, {} as any);
 }
 
 const KB_ID = '507f1f77bcf86cd799439022';
@@ -296,7 +296,7 @@ describe('ChatbotsService.findAllAdmin() — template filter', () => {
       {} as any,
       {} as any,
       servicesService,
-      {} as any, { deletePrefix: jest.fn(), deleteKeys: jest.fn(), isConfigured: () => false } as any);
+      {} as any, { deletePrefix: jest.fn(), deleteKeys: jest.fn(), isConfigured: () => false } as any, {} as any);
     return { service, chatbotModel };
   }
 

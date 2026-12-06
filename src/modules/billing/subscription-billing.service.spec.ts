@@ -64,6 +64,26 @@ describe('SubscriptionBillingService', () => {
     await expect(svc.updatePricing(row(), { tier: 'gold' as any })).rejects.toBeInstanceOf(BadRequestException);
   });
 
+  it('issues the invoice and emails a link to the right Billing tab', async () => {
+    const billingService: any = {
+      create: jest.fn().mockResolvedValue({ _id: 'b1', amount: 29, userserviceId: '507f1f77bcf86cd799439011' }),
+      findPending: jest.fn().mockResolvedValue(null),
+      issueInvoice: jest.fn().mockResolvedValue({ _id: 'b1', invoiceNumber: 'LM-2026-0001', amount: 29, currency: 'USD' }),
+      archiveInvoice: jest.fn().mockResolvedValue({ filename: 'x.pdf', pdf: Buffer.from('%PDF') }),
+    };
+    const emailService: any = { sendInvoiceEmail: jest.fn().mockResolvedValue(undefined) };
+    const userModel: any = { findById: () => ({ select: () => ({ lean: async () => ({ name: 'A', email: 'a@x.io' }) }) }) };
+    const svc = new SubscriptionBillingService({} as any, userModel, billingService, emailService, { findOne: jest.fn().mockResolvedValue({ name: 'Doc Tracker' }) } as any);
+    await svc.confirmPayment(row(), { kind: 'monthly' });
+    expect(emailService.sendInvoiceEmail).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      billingPath: '/dashboard/modules/507f1f77bcf86cd799439011?tab=billing', invoiceNumber: 'LM-2026-0001',
+    }));
+    await svc.confirmPayment(row({ type: 'chatbot' }), { kind: 'monthly' });
+    expect(emailService.sendInvoiceEmail).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+      billingPath: '/dashboard/chatbots/507f1f77bcf86cd799439011?tab=billing',
+    }));
+  });
+
   it('never shows admin notes to a customer', () => {
     expect(toSubscriptionBilling(row({ adminNotes: 'deal' }), false).notes).toBeUndefined();
     expect(toSubscriptionBilling(row({ adminNotes: 'deal' }), true).notes).toBe('deal');

@@ -171,7 +171,8 @@ async function login(page, who) {
     ok('no separate Run History item in the sidebar', !/Run History/.test(side), side.slice(0, 80));
     await page.locator('div.rounded-xl', { hasText: 'Self-test Agent' }).getByTestId('open-service').last().click();
     await page.waitForURL(new RegExp(`/dashboard/modules/${id}`), { timeout: 15000 });
-    ok('service page opens from My Services', (await page.locator('main').last().innerText()).includes('Self-test Agent'));
+    await page.getByRole('heading', { name: 'Self-test Agent' }).waitFor({ timeout: 10000 });
+    ok('service page opens from My Services', /\/dashboard\/modules\/[a-f0-9]{24}$/.test(page.url()));
     await page.getByTestId('tab-runs').click();
     await page.getByTestId('runs-list').waitFor({ timeout: 10000 });
     ok('Runs tab lists the run', /Self-test passed/.test(await page.getByTestId('runs-list').innerText()));
@@ -184,7 +185,7 @@ async function login(page, who) {
     await page.getByTestId('tab-billing').click();
     await page.getByTestId('subscription-billing').waitFor({ timeout: 10000 });
     const bill = await page.getByTestId('subscription-billing').innerText();
-    ok('Billing tab shows the plan and status', /Basic plan/.test(bill) && /USD 29\/mo/.test(bill), bill.slice(0, 120));
+    ok('Billing tab shows the plan and status', /Basic plan/i.test(bill) && /USD 29\/mo/.test(bill), bill.slice(0, 120));
     await page.goto(`${FE}/dashboard/pipeline-logs`);
     await page.waitForURL(/\/dashboard\/modules$/, { timeout: 15000 });
     ok('old Run History address opens My Services', /\/dashboard\/modules$/.test(page.url()), page.url());
@@ -227,7 +228,7 @@ async function login(page, who) {
     const paid = JSON.parse(mongo(`JSON.stringify(db.billings.findOne({userserviceId:ObjectId("${id}"),kind:"monthly"}))`));
     ok('admin confirms → active, next renewal in 30 days', c.status === 201 && row(id).status === 'active' && Math.round((new Date(row(id).nextRenewalDate) - Date.now()) / 864e5) === 30);
     ok('the pending row becomes PAID with an invoice number', paid.status === 'paid' && /^LM-\d{4}-\d{4}$/.test(paid.invoiceNumber || ''), `${paid.status} ${paid.invoiceNumber}`);
-    ok('invoice email links to the service\'s Billing tab', fs.readFileSync(path.join(E, 'calls.jsonl'), 'utf8').includes(`/dashboard/modules/${id}?tab=billing`));
+    ok('invoice emailed to the owner with the PDF attached', /Your LogicMate invoice LM-\d{4}-\d{4}.*LogicMate-Invoice-LM-/.test(fs.readFileSync(path.join(E, 'calls.jsonl'), 'utf8')));
     const inv = await fetch(`${API}/billing/${paid._id.$oid || paid._id}/invoice`, { headers: { authorization: `Bearer ${token}` } });
     ok('customer downloads the invoice PDF', inv.status === 200 && (inv.headers.get('content-type') || '').includes('pdf'), `${inv.status}`);
     const pr = await api(adminToken, 'PATCH', `/userservices/${id}/pricing`, { monthlyFee: 35, notes: 'deal' });

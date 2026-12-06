@@ -161,6 +161,14 @@ Every `<service>-content.md` handed to the owner lists **every field of the admi
 - **Pipeline** (agents/automations only): Pipeline Type (one of `PIPELINE_TYPES`), Pipeline Category (`Standalone Agent` / `Niche Pipeline`), Niche, Components, Required API Keys (from `API_KEY_OPTIONS`).
 - **Content:** Hero Stats, Features, How It Works, FAQ. **Pricing:** chatbots Basic/Pro monthly + annual + features; agents/automations monthly + annual + features. **Arabic:** every `_ar` field, same line count and order as English.
 
+## Every new service: review checklist (owner rule, 2026-12-06)
+LogicMate serves businesses worldwide. Before building any chatbot, agent or automation — and again before calling it done — review it as each of these roles and fix what you find:
+- **Security:** every route behind `JwtAuthGuard` unless deliberately `@Public()`; ownership in the DB filter (`userId`) — another customer gets 404, never someone else's data; admin-only actions checked server-side; inputs validated and size-capped (strings, arrays, files, page sizes); no secrets in code, logs or responses; machine-to-machine calls on `x-pipeline-secret`; webhooks verified by signature; private files only through 5-minute signed links; rate limits on anything public.
+- **Privacy & compliance (GDPR/UK GDPR, UAE PDPL, Kenya DPA and similar):** collect the minimum; customer is controller, LogicMate processor (DPA on request); emails/notifications carry the minimum personal data; data is exportable and deleted with the account (and its files in R2); AI calls only with the owner's own key (BYOK) and only the data needed; no customer data for training; record admin actions in activity logs.
+- **Finance:** price covers our infrastructure at the plan's limits (R2 storage/ops, email volume, Python compute) with a wide margin; every plan has hard limits enforced server-side (count, monthly volume, storage, file size); prices exclude VAT/sales tax; payments produce numbered invoices.
+- **Architecture/reliability:** quick steps in the backend, heavy work in Python; crons claim work atomically; idempotent handlers; retries with backoff; failures reported to Sentry with tenant tags; nothing kept on local disk.
+- **Product honesty:** marketing content, brochure and FAQ promise only what the code does; limits are stated plainly.
+
 ## Testing
 - Unit: `npm test`.
 - End-to-end (`test/e2e/run.sh restaurant|gym|clinic|agent`): real backend + frontend + local Mongo, outbound OpenAI/Anthropic/Gemini/Resend/Meta calls faked by `fake-net.cjs`. Each new service gets `docs/test-cases/<service>.md` + `test/e2e/<service>-e2e.cjs`.

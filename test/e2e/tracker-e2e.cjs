@@ -297,6 +297,18 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     const m45 = await api(ownerTok, 'PATCH', T('/settings'), { reminderHour: 8, reminderMinute: 45 });
     const m20 = await api(ownerTok, 'PATCH', T('/settings'), { reminderMinute: 20 });
     ok('send time takes minutes in 15-minute steps (08:45 ok, :20 refused)', m45.status === 200 && (m45.data?.data || m45.data).reminderMinute === 45 && m20.status === 400, `${m45.status},${m20.status}`);
+    // My Services card: the tracker's own reminder time (not the agent schedule), files read, AI cost.
+    await api(ownerTok, 'PATCH', T('/settings'), { reminderHour: 21, reminderMinute: 15 });
+    await page.goto(`${FE}/dashboard/modules`, { waitUntil: 'networkidle' });
+    await page.getByTestId('card-reminders').waitFor({ timeout: 10000 });
+    const remText = (await page.getByTestId('card-reminders').innerText()).replace(/\s+/g, ' ');
+    const runsText = (await page.getByTestId('card-runs').innerText()).replace(/\s+/g, ' ');
+    const cardCost = (await page.getByTestId('card-cost').innerText()).replace(/\s+/g, ' ');
+    ok('My Services card shows the reminder time in the tracker\'s time zone', /Daily 9:15 PM/.test(remText) && /Dubai/.test(remText), remText);
+    ok('…plus files read and AI cost (not 0 runs / a 2-decimal cost)', /^3 Files read/.test(runsText) && /\$0\.026/.test(cardCost), `${runsText} | ${cardCost}`);
+    await page.screenshot({ path: path.join(SHOTS, 'tracker-my-services-card.png') });
+    await page.goto(`${FE}/dashboard/modules/${id}`, { waitUntil: 'networkidle' });
+    await page.getByTestId('tab-reminders').click();
     await api(ownerTok, 'PATCH', T('/settings'), { reminderHour: 0, reminderMinute: 0 });
 
     const wrong = await api(adminTok, 'POST', '/userservices/cron/trigger', { secret: 'nope', job: 'tracker-reminders' });

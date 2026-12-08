@@ -11,6 +11,12 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-08 — My Services card for the tracker
+- Owner saw "Schedule: Daily 10:30 PM" on the tracker's card while reminders were set to 9:15 PM Dubai: the card showed the agent schedule (the subscribe form's 22:30 default), which the tracker never uses; "Runs 0" because file reads never counted as runs.
+- Views now carry `trackerReminder {hour, minute, timezone}` for trackers, and the list endpoints add `usage` (one aggregate per page). Tracker e2e checks the card.
+
+---
+
 ## 2026-12-08 — AI cost on the Overview tab
 - Owner asked whether the Overview could show the AI cost of an automation (e.g. tracker reads), and whether we can fetch it from the API key.
 - Not from the key: OpenAI and Anthropic usage/cost APIs need an organisation admin key (far more access than BYOK should ask for) and report per organisation/key, not per automation; Gemini has none (Google Cloud billing). Instead every run already reports its cost from the response's token counts × list price.

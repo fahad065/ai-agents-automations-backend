@@ -17,6 +17,8 @@ export const PIPELINE_FIELD_PATHS: Record<string, string> = {
   aiProvider: 'config.aiProvider',
 };
 
+import { readSettings } from '../document-tracker/tracker-rules';
+
 const plain = (v: any) => (v && typeof v.toObject === 'function' ? v.toObject() : v);
 
 // The dashboard's status pill. Paused is the customer's own switch; an
@@ -65,6 +67,10 @@ export function toPipelineView(row: any) {
     customPrompt: c.customPrompt,
     useCustomPrompt: !!c.useCustomPrompt,
     aiProvider: c.aiProvider || 'auto',
+    // Document tracker: its daily reminder time in its own time zone.
+    trackerReminder: c.pipelineType === 'document_tracker'
+      ? (({ reminderHour, reminderMinute, timezone }) => ({ hour: reminderHour, minute: reminderMinute, timezone }))(readSettings(c.tracker))
+      : undefined,
     totalRuns: c.totalRuns || 0,
     totalCost: c.totalCost || 0,
     lastRunAt: c.lastRunAt,

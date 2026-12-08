@@ -14,6 +14,7 @@ export const PIPELINE_FIELD_PATHS: Record<string, string> = {
   customPrompt: 'config.customPrompt',
   useCustomPrompt: 'config.useCustomPrompt',
   enabledComponents: 'config.enabledComponents',
+  aiProvider: 'config.aiProvider',
 };
 
 const plain = (v: any) => (v && typeof v.toObject === 'function' ? v.toObject() : v);
@@ -63,6 +64,7 @@ export function toPipelineView(row: any) {
     scheduleDays: c.schedule?.days || ['1'],
     customPrompt: c.customPrompt,
     useCustomPrompt: !!c.useCustomPrompt,
+    aiProvider: c.aiProvider || 'auto',
     totalRuns: c.totalRuns || 0,
     totalCost: c.totalCost || 0,
     lastRunAt: c.lastRunAt,

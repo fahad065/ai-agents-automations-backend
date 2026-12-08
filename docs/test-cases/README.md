@@ -11,7 +11,7 @@ each file lives in `test/e2e/<service>-e2e.cjs` (how to run it:
 | Gym chatbot | [gym-chatbot.md](gym-chatbot.md) | `test/e2e/gym-e2e.cjs` | 2026-11-16 — 64/64 |
 | Agent run round trip (self-test agent + Python job service) | — (cases are in the script) | `test/e2e/agent-e2e.cjs` | 2026-12-04 — 44/44 |
 | Clinic chatbot | [clinic-chatbot.md](clinic-chatbot.md) | `test/e2e/clinic-e2e.cjs` | 2026-11-20 — 121/121 |
-| Document Expiry & Renewal Tracker | [document-expiry-tracker.md](document-expiry-tracker.md) | `test/e2e/tracker-e2e.cjs` | 2026-12-06 — 59/59 |
+| Document Expiry & Renewal Tracker | [document-expiry-tracker.md](document-expiry-tracker.md) | `test/e2e/tracker-e2e.cjs` | 2026-12-08 — 65/65 |
 | Real estate chatbot | _next_ | — | — |
 
 ## Template for a new service

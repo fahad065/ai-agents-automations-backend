@@ -524,11 +524,20 @@ export class DocumentTrackerService implements OnModuleInit {
     const ownerId = String(row.userId);
     let provider = '';
     let key = '';
-    for (const p of AI_PROVIDERS) {
+    // The provider the customer picked for this tracker (Overview → AI key),
+    // or the first key on file (OpenAI → Claude → Gemini) on Automatic.
+    const chosen = AI_PROVIDERS.includes((row.config as any)?.aiProvider) ? (row.config as any).aiProvider : null;
+    for (const p of chosen ? [chosen] : AI_PROVIDERS) {
       try { key = await this.apiKeys.getDecryptedKey(ownerId, p); provider = p; break; } catch { /* next */ }
     }
     if (!key) {
-      await this.itemModel.updateOne({ _id: item._id }, { $set: { extractionStatus: 'no_key' } });
+      const names: Record<string, string> = { openai: 'OpenAI', anthropic: 'Claude', gemini: 'Gemini' };
+      await this.itemModel.updateOne({ _id: item._id }, { $set: {
+        extractionStatus: 'no_key',
+        extractionError: chosen
+          ? `This tracker is set to use ${names[chosen]}, but there's no ${names[chosen]} key under API Keys — add it, or pick another key on the Overview tab.`
+          : 'Add an OpenAI, Claude or Gemini key under API Keys to read files automatically — or enter the dates by hand.',
+      } });
       return;
     }
     const secret = this.config.get<string>('PIPELINE_SECRET');

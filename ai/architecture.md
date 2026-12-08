@@ -405,7 +405,7 @@ adminNotes?                                 -- admin-only deal notes, never retu
 trialReminderSentAt?                        -- "trial ends in 5 days" email sent (claim-before-send)
 config: {}                                  -- shape depends on type AND the specific service, not type alone:
   -- agent/automation: pipelineType (snapshot), pipelineCategory, nicheSlug?, niche?, enabledComponents[], paused (customer's own pause switch),
-  --                   schedule{frequency: manual|daily|weekly, time "HH:MM" UAE, days[]}, customPrompt?, useCustomPrompt,
+  --                   schedule{frequency: manual|daily|weekly, time "HH:MM" UAE, days[]}, customPrompt?, useCustomPrompt, aiProvider (auto|openai|anthropic|gemini, 2026-12-08),
   --                   lastRunAt? (also the cron's once-a-day claim), totalRuns, totalCost
   -- chatbot: botStatus (draft|active|inactive — is the bot live; separate from the subscription status), description, persona, language,
   --          embedKey (unique), channels{website,whatsapp,instagram}, humanHandoff, fallbackMessage(_ar), bookingUrl?, outlets[]? (name, city, country, address, hours, phone, facilities[], areaTags[], deliveryPlatforms[], insurance[], mapUrl, isOnlineOnly, notes),

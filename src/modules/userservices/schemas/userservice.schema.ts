@@ -383,6 +383,12 @@ export class PipelineConfig {
   @Prop({ default: false })
   useCustomPrompt: boolean;
 
+  // Which of the owner's AI keys this service uses (2026-12-08): 'auto' =
+  // the first key on file in the order OpenAI → Claude → Gemini; otherwise
+  // only that provider's key. Chatbots have their own (config.chatModelConfig).
+  @Prop({ enum: ['auto', 'openai', 'anthropic', 'gemini'], default: 'auto' })
+  aiProvider: string;
+
   // Run bookkeeping. lastRunAt also serves as the cron's once-a-day claim.
   @Prop()
   lastRunAt?: Date;

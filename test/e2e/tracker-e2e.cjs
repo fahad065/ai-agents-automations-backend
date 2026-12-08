@@ -250,6 +250,8 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     await page.getByTestId('tracker-offsets').waitFor();
     ok('time zone shown as Asia/Dubai', await page.getByText('Asia/Dubai').first().isVisible());
     await page.getByTestId('tracker-offsets').getByRole('button', { name: '14 days' }).click();
+    // Earlier success toasts sit over the bottom-right Save button for a few seconds.
+    await page.locator('[data-sonner-toast]').first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
     await page.getByTestId('tracker-settings-save').click();
     await sleep(800);
     const s = JSON.parse(mongo(`JSON.stringify(db.userservices.findOne({_id:ObjectId("${id}")}).config.tracker)`));
@@ -299,6 +301,41 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     await sleep(1200);
     ok('deleted: record gone', items(`{_id:ObjectId("${lic._id}")}`).length === 0);
     ok('…and its file deleted from R2', calls().some((c) => c.kind === 's3' && c.op === 'delete' && JSON.stringify(c.keys).includes(lic.fileKey)));
+  }, page);
+
+  section = 'AI key choice';
+  await step('per-service AI key', async () => {
+    const bad = await api(ownerTok, 'PATCH', `/userservices/${id}`, { aiProvider: 'mistral' });
+    ok('unknown AI provider refused', bad.status === 400, String(bad.status));
+    const set = await api(ownerTok, 'PATCH', `/userservices/${id}`, { aiProvider: 'gemini' });
+    ok('owner picks Gemini for this service', set.status === 200 && (set.data?.data || set.data).aiProvider === 'gemini');
+    const other = await api(otherTok, 'PATCH', `/userservices/${id}`, { aiProvider: 'openai' });
+    ok("another customer can't change it", other.status === 404, String(other.status));
+
+    await page.goto(`${FE}/dashboard/modules/${id}`, { waitUntil: 'networkidle' });
+    await page.getByTestId('ai-key-picker').waitFor();
+    ok('Overview warns there is no Gemini key and offers to add one', /no Gemini key/.test(await page.getByTestId('ai-key-missing').innerText())
+      && (await page.getByRole('button', { name: 'Add Gemini key' }).count()) === 1);
+
+    // A new file is not sent to Claude when the service is set to Gemini.
+    const buf = pdf(['TITLE:Vehicle insurance  ', `EXPIRY:${iso(80)}  `]);
+    const sign = await api(ownerTok, 'POST', '/uploads', { purpose: 'tracker-document', serviceId: id, contentType: 'application/pdf', size: buf.length, name: 'van-insurance.pdf' });
+    await fetch(sign.data.uploadUrl, { method: 'PUT', headers: sign.data.headers || {}, body: buf });
+    const aiBefore = calls().filter((c) => c.kind === 'ai').length;
+    const add = await api(ownerTok, 'POST', T('/items'), { key: sign.data.key, name: 'van-insurance.pdf' });
+    const itemId = (add.data?.data || add.data)._id;
+    await sleep(1500);
+    const waiting = items(`{_id:ObjectId("${itemId}")}`)[0];
+    ok('set to Gemini without a Gemini key → not read, clear message', waiting.extractionStatus === 'no_key' && /set to use Gemini/.test(waiting.extractionError || '')
+      && calls().filter((c) => c.kind === 'ai').length === aiBefore, waiting.extractionError);
+
+    await api(ownerTok, 'PATCH', `/userservices/${id}`, { aiProvider: 'anthropic' });
+    const again = await api(ownerTok, 'POST', T(`/items/${itemId}/read`));
+    for (let i = 0; i < 40; i++) { if (items(`{_id:ObjectId("${itemId}")}`)[0].extractionStatus !== 'pending') break; await sleep(1000); }
+    const read = items(`{_id:ObjectId("${itemId}")}`)[0];
+    const last = calls().filter((c) => c.kind === 'ai').slice(-1)[0];
+    ok('switched to Claude → Read again uses the Claude key', again.status === 201 && read.extractionStatus === 'done' && read.expiryDate === iso(80) && last?.provider === 'anthropic' && last?.key === CLAUDE_KEY, `${read.extractionStatus} ${last?.provider}`);
+    await api(ownerTok, 'PATCH', `/userservices/${id}`, { aiProvider: 'auto' });
   }, page);
 
   section = 'Mobile';

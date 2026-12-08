@@ -19,6 +19,9 @@ import { SubscriptionBillingService, toSubscriptionBilling } from '../billing/su
 import { ApiKeysService } from '../api-keys/api-keys.service';
 import { ActivityAction, ActorRole } from '../activity-logs/schemas/activity-log.schema';
 
+const AI_PROVIDER_CHOICES = ['auto', 'openai', 'anthropic', 'gemini'];
+const PROVIDER_NAMES: Record<string, string> = { openai: 'OpenAI', anthropic: 'Claude', gemini: 'Gemini' };
+
 // Agents and automations a customer subscribed to — `userservices` rows of
 // type 'agent' | 'automation' (replaced `usermodules` on 2026-11-17; there
 // was no customer data to move). Chatbots live in the same collection but
@@ -169,6 +172,9 @@ export class PipelineServicesService {
     }
     if ($set['config.schedule.frequency'] && !['manual', 'daily', 'weekly'].includes($set['config.schedule.frequency'])) {
       throw new BadRequestException('Schedule must be manual, daily or weekly.');
+    }
+    if ($set['config.aiProvider'] !== undefined && !AI_PROVIDER_CHOICES.includes($set['config.aiProvider'])) {
+      throw new BadRequestException('AI provider must be auto, openai, anthropic or gemini.');
     }
     if (!Object.keys($set).length) return this.findOne(id, userId);
     const row = await this.model.findOneAndUpdate(this.ownFilter(id, userId), { $set }, { new: true, runValidators: true })
@@ -329,7 +335,10 @@ export class PipelineServicesService {
     const service: any = row.serviceId
       ? await this.serviceModel.findById(row.serviceId).select('pipeline.requiredApiKeys').lean()
       : null;
-    const providers: string[] = [...new Set<string>(service?.pipeline?.requiredApiKeys || [])];
+    // The catalog's required keys, plus the AI provider the customer picked
+    // for this service (if not Automatic) — its key must be on file too.
+    const aiProvider = c.aiProvider && c.aiProvider !== 'auto' ? c.aiProvider : null;
+    const providers: string[] = [...new Set<string>([...(service?.pipeline?.requiredApiKeys || []), ...(aiProvider ? [aiProvider] : [])])];
     const keys: Record<string, string> = {};
     const missing: string[] = [];
     for (const provider of providers) {
@@ -340,7 +349,7 @@ export class PipelineServicesService {
       }
     }
     if (missing.length) {
-      throw new BadRequestException(`Add your ${missing.join(', ')} key${missing.length > 1 ? 's' : ''} under API Keys to run this.`);
+      throw new BadRequestException(`Add your ${missing.map((m) => PROVIDER_NAMES[m] || m).join(', ')} key${missing.length > 1 ? 's' : ''} under API Keys to run this.`);
     }
 
     const runId = `${c.pipelineType}_${ownerId.slice(-8)}_${Date.now()}`;
@@ -358,6 +367,7 @@ export class PipelineServicesService {
         niche_slug: c.nicheSlug || null,
         custom_prompt: c.useCustomPrompt ? c.customPrompt || null : null,
         enabled_components: c.enabledComponents || [],
+        ai_provider: aiProvider,
       },
       keys,
     };

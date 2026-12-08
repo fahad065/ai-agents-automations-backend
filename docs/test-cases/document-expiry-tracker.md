@@ -2,7 +2,7 @@
 
 Service: `document-expiry-tracker` (automation, Pipeline Type `document_tracker`) · Tiers: **Basic** $29 / **Pro** $59 (Custom = contact us)
 Automated by: `test/e2e/tracker-e2e.cjs` (see `test/e2e/README.md`) + unit tests `src/modules/document-tracker/tracker-rules.spec.ts`, `src/modules/uploads/*.spec.ts`, Python `tests/test_document_read.py`
-Last full run: **2026-12-06 — 59 / 59 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
+Last full run: **2026-12-08 — 65 / 65 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
 
 How to read this: **Input** is what the owner, another customer, the admin
 or the Python job does. **Expected** is what must happen. **Via**: UI =
@@ -114,6 +114,17 @@ test files — it proves the plumbing, not the quality of a real model.
 | 9.1 | Phone | 390 px wide | No sideways scrolling | UI |
 | 9.2 | Admin support | Admin opens the tracker, changes settings | Allowed; written to the owner's activity log | API + DB |
 | 9.3 | Browser | Whole run | No page errors | UI |
+
+## 10. AI key per service
+
+| # | Case | Input | Expected | Via |
+|---|---|---|---|---|
+| 10.1 | Bad value | `PATCH /userservices/:id {aiProvider:"mistral"}` | 400 | API |
+| 10.2 | Pick Gemini | `{aiProvider:"gemini"}` | Saved, returned in the view | API |
+| 10.3 | Not yours | Another customer sets it | 404 | API |
+| 10.4 | Overview card | Gemini picked, no Gemini key | Warning "no Gemini key" + "Add Gemini key" button | UI |
+| 10.5 | No key for the chosen provider | Upload a file | Not read (no AI call), message names Gemini | API + DB + Log |
+| 10.6 | Switch to Claude | Pick Claude, Read again | Read with the owner's Claude key | API + DB + Log |
 
 ## Unit tests (no browser)
 - `tracker-rules.spec.ts` (15): real calendar dates only, time zones, cancel-by = renewal − notice, reminder stages (one per stage, no backlog, new date = new schedule, contracts, weekly overdue), field validation/whitelist, reminder-day rules, Pro-only settings, plan limits, CSV formula guard.

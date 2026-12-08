@@ -11,6 +11,12 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-08 — Choose the AI key per agent/automation
+
+Owner request: a customer with several AI keys should pick which one each service uses, from the service page. New optional field `config.aiProvider` on agent/automation rows (`auto` default — no data migration; old rows read as `auto`). Editable by the owner via `PATCH /userservices/:id`; validated against auto/openai/anthropic/gemini. Runs require the chosen provider's key and pass `settings.ai_provider`; the tracker's document reading uses only the chosen provider (clear `no_key` message otherwise). Frontend: "AI key" card on the service Overview (key added / no key yet per provider, inline Add key dialog). Chatbots already had this (Overview → AI Model). Tracker e2e 65/65, agent 68/68, unit 140.
+
+---
+
 ## 2026-12-06 — Document Expiry & Renewal Tracker built (first automation)
 
 - **New module `document-tracker`** + collection `trackeditems` (field list in `ai/architecture.md`). Routes under `/document-tracker/:sid/*`, all owner-scoped (another customer gets 404), admin allowed and written to the owner's activity log. Upload purpose `tracker-document` (private bucket, 25 MB, PDF/photos); the 04:00 cleanup treats tracked files as in use.

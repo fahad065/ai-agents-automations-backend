@@ -11,6 +11,13 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-08 — AI cost on the Overview tab
+- Owner asked whether the Overview could show the AI cost of an automation (e.g. tracker reads), and whether we can fetch it from the API key.
+- Not from the key: OpenAI and Anthropic usage/cost APIs need an organisation admin key (far more access than BYOK should ask for) and report per organisation/key, not per automation; Gemini has none (Google Cloud billing). Instead every run already reports its cost from the response's token counts × list price.
+- `findOne` now adds `usage` (runs, failed, runs/cost this month, total cost) aggregated from `pipelineruns` by `agentId` — covers tracker reads, which never incremented `config.totalRuns`. Python price table gained Sonnet 5.5 and Haiku 5.5. Tracker e2e checks the Overview numbers.
+
+---
+
 ## 2026-12-08 — Tracker: File reading shows what the AI read
 - Owner asked: the File reading accordion only showed the log ("read successfully…"); show the details the AI captured.
 - New `GET /document-tracker/:sid/reads/:runId` returns the document's `extracted` read (title, type, holder, number/ID, issuer, issue/expiry/renewal dates, notice days, auto-renew, unsure fields, provider/model/confidence). Owner-scoped like every tracker route (another customer 404). Nothing new is stored: it is the read already kept on the document; a file read again keeps only its newest read, so an older run says so.

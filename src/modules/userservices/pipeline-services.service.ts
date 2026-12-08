@@ -160,7 +160,31 @@ export class PipelineServicesService {
     if (isAdmin) delete filter.userId;
     const row = await this.model.findOne(filter).populate('serviceId', SERVICE_POPULATE).lean();
     if (!row) throw new NotFoundException('Service not found');
-    return toPipelineView(row);
+    return { ...toPipelineView(row), usage: await this.runUsage(row._id) };
+  }
+
+  // Runs and AI cost for one service, counted from its run records (covers
+  // the document tracker's file reads too). Cost = what each run reported:
+  // tokens used × the provider's list price — an estimate of the owner's bill.
+  private async runUsage(serviceId: Types.ObjectId | string) {
+    const now = new Date();
+    const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+    const [r] = await this.pipelineRunModel.aggregate([
+      { $match: { agentId: new Types.ObjectId(String(serviceId)), isDeleted: { $ne: true } } },
+      { $group: {
+        _id: null,
+        runs: { $sum: 1 },
+        failed: { $sum: { $cond: [{ $eq: ['$status', 'failed'] }, 1, 0] } },
+        cost: { $sum: { $ifNull: ['$totalCost', 0] } },
+        runsThisMonth: { $sum: { $cond: [{ $gte: ['$createdAt', monthStart] }, 1, 0] } },
+        costThisMonth: { $sum: { $cond: [{ $gte: ['$createdAt', monthStart] }, { $ifNull: ['$totalCost', 0] }, 0] } },
+      } },
+    ]);
+    const round = (n: number) => Math.round((n || 0) * 10000) / 10000;
+    return {
+      runs: r?.runs || 0, failed: r?.failed || 0, runsThisMonth: r?.runsThisMonth || 0,
+      cost: round(r?.cost), costThisMonth: round(r?.costThisMonth),
+    };
   }
 
   // ── Update ────────────────────────────────────────────────

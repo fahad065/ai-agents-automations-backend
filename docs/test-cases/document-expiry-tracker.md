@@ -2,7 +2,7 @@
 
 Service: `document-expiry-tracker` (automation, Pipeline Type `document_tracker`) · Tiers: **Basic** $29 / **Pro** $59 (Custom = contact us)
 Automated by: `test/e2e/tracker-e2e.cjs` (see `test/e2e/README.md`) + unit tests `src/modules/document-tracker/tracker-rules.spec.ts`, `src/modules/uploads/*.spec.ts`, Python `tests/test_document_read.py`
-Last full run: **2026-12-08 — 70 / 70 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
+Last full run: **2026-12-08 — 72 / 72 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
 
 How to read this: **Input** is what the owner, another customer, the admin
 or the Python job does. **Expected** is what must happen. **Via**: UI =
@@ -46,6 +46,7 @@ test files — it proves the plumbing, not the quality of a real model.
 | 2.10 | List | Reload the page | 3 rows with Review buttons; the failed read is explained | UI |
 | 2.11 | What the AI read | File reading tab → open each read | Licence shows holder Acme Trading LLC, number TL-12345, expiry, read by Claude; scan_0042 shows expiry "Not sure — please check" | UI |
 | 2.12 | Not yours | Another customer asks for a read result | 404 | API |
+| 2.13 | AI cost on Overview | Overview tab after the reads | 3 files read; AI cost (your key) and this month $0.026 (2 reads × $0.013 reported by the fake AI; the refused fake PDF costs nothing); note says it is an estimate charged to the owner's key | UI |
 
 ## 3. Review
 

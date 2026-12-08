@@ -166,6 +166,14 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     await page.getByTestId('runs-list').locator(':scope > div').filter({ hasText: 'Trade licence' }).locator(':scope > button').click();
     await page.getByTestId('read-result').waitFor({ timeout: 10000 }).catch(() => {});
     await page.screenshot({ path: path.join(SHOTS, 'tracker-file-reading.png'), fullPage: true });
+    // Overview: files read and the AI cost they reported (fake AI: $0.013 a read, 2 reads reached the AI).
+    await page.getByTestId('tab-overview').click();
+    await page.getByTestId('ai-cost-total').waitFor();
+    const costText = await page.getByTestId('ai-cost-total').innerText();
+    const readsText = await page.getByTestId('runs-count').innerText();
+    ok('Overview shows files read and AI cost (your key)', /\$0\.026/.test(costText) && /^3\b/.test(readsText.trim()) && /\$0\.026/.test(await page.getByTestId('ai-cost-month').innerText()), `${costText.replace(/\s+/g, ' ')} | ${readsText.replace(/\s+/g, ' ')}`);
+    ok('…and says the cost is an estimate charged to the owner\'s own key', /estimate[\s\S]*your own AI key/.test(await page.getByTestId('ai-cost-note').innerText()));
+    await page.screenshot({ path: path.join(SHOTS, 'tracker-overview-cost.png') });
     await page.getByTestId('tab-documents').click();
   }, page);
 

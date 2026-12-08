@@ -30,11 +30,13 @@ export interface TrackerSettings {
   reminderOffsets: number[];  // days before a deadline
   overdueWeekly: boolean;
   monthlyReport: boolean;     // Pro
-  reminderHour: number;       // local hour the daily reminder email goes out
+  reminderHour: number;       // local time the daily reminder email goes out:
+  reminderMinute: number;     // hour 0–23 and minute 0/15/30/45 (the check runs every 15 min)
 }
+export const REMINDER_MINUTES = [0, 15, 30, 45];
 export const DEFAULT_OFFSETS = [90, 60, 30, 7, 0];
 export const DEFAULT_SETTINGS: TrackerSettings = {
-  timezone: 'UTC', reminderOffsets: DEFAULT_OFFSETS, overdueWeekly: true, monthlyReport: true, reminderHour: 8,
+  timezone: 'UTC', reminderOffsets: DEFAULT_OFFSETS, overdueWeekly: true, monthlyReport: true, reminderHour: 8, reminderMinute: 0,
 };
 
 export function isValidTimeZone(tz: unknown): tz is string {
@@ -57,6 +59,7 @@ export function readSettings(stored: any): TrackerSettings {
     overdueWeekly: s.overdueWeekly !== false,
     monthlyReport: s.monthlyReport !== false,
     reminderHour: Number.isInteger(s.reminderHour) && s.reminderHour >= 0 && s.reminderHour <= 23 ? s.reminderHour : 8,
+    reminderMinute: REMINDER_MINUTES.includes(s.reminderMinute) ? s.reminderMinute : 0,
   };
 }
 
@@ -73,6 +76,11 @@ export function cleanSettingsPatch(dto: any, tier?: string): Partial<TrackerSett
     const h = Number(dto.reminderHour);
     if (!Number.isInteger(h) || h < 0 || h > 23) throw new BadRequestException('Reminder hour must be 0–23');
     out.reminderHour = h;
+  }
+  if (dto?.reminderMinute !== undefined) {
+    const m = Number(dto.reminderMinute);
+    if (!REMINDER_MINUTES.includes(m)) throw new BadRequestException('Reminder minute must be 00, 15, 30 or 45');
+    out.reminderMinute = m;
   }
   if (dto?.monthlyReport !== undefined) {
     if (dto.monthlyReport && !isProOrAbove(tier)) throw new BadRequestException('The monthly report is part of the Pro plan');
@@ -96,11 +104,11 @@ export function cleanDate(value: unknown): string | null {
 }
 
 // Today's calendar date and hour in a time zone.
-export function localNow(timeZone: string, now = new Date()): { date: string; hour: number; day: number; month: string } {
+export function localNow(timeZone: string, now = new Date()): { date: string; hour: number; minute: number; day: number; month: string } {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23',
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(now).map((p) => [p.type, p.value]));
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), day: Number(parts.day), month: `${parts.year}-${parts.month}` };
+  return { date: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour), minute: Number(parts.minute), day: Number(parts.day), month: `${parts.year}-${parts.month}` };
 }
 
 export function daysBetween(fromIso: string, toIso: string): number {

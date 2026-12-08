@@ -17,7 +17,7 @@ describe('tracker rules', () => {
 
   it('works out today in the tracker time zone', () => {
     const at = new Date('2027-01-01T22:30:00Z');
-    expect(localNow('UTC', at)).toMatchObject({ date: '2027-01-01', hour: 22 });
+    expect(localNow('UTC', at)).toMatchObject({ date: '2027-01-01', hour: 22, minute: 30 });
     expect(localNow('Asia/Dubai', at)).toMatchObject({ date: '2027-01-02', hour: 2, day: 2 });
     expect(localNow('America/New_York', at)).toMatchObject({ date: '2027-01-01', hour: 17 });
   });
@@ -101,7 +101,9 @@ describe('tracker rules', () => {
     expect(() => cleanSettingsPatch({ timezone: 'Mars/Base' }, 'basic')).toThrow();
     expect(() => cleanSettingsPatch({ monthlyReport: true }, 'basic')).toThrow();
     expect(cleanSettingsPatch({ monthlyReport: true }, 'pro')).toEqual({ monthlyReport: true });
-    expect(readSettings({ timezone: 'nope', reminderHour: 99 })).toMatchObject({ timezone: 'UTC', reminderHour: 8, reminderOffsets: [90, 60, 30, 7, 0] });
+    expect(readSettings({ timezone: 'nope', reminderHour: 99, reminderMinute: 7 })).toMatchObject({ timezone: 'UTC', reminderHour: 8, reminderMinute: 0, reminderOffsets: [90, 60, 30, 7, 0] });
+    expect(cleanSettingsPatch({ reminderHour: 8, reminderMinute: 45 }, 'basic')).toEqual({ reminderHour: 8, reminderMinute: 45 });
+    expect(() => cleanSettingsPatch({ reminderMinute: 20 }, 'basic')).toThrow();
   });
 
   it('plan limits', () => {

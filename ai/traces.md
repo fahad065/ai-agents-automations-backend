@@ -11,6 +11,12 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-08 — Tracker reminders: send time in minutes
+
+Reminder send time is now hour + minute in 15-minute steps (`config.tracker.reminderMinute` 0/15/30/45, default 0 — old trackers read as :00); the cron compares local hour:minute. The Reminders tab has a 15-minute time picker, a line explaining when the next reminder goes out, and Save moved into the card header (success toasts used to cover it). Tracker e2e 66/66.
+
+---
+
 ## 2026-12-08 — Choose the AI key per agent/automation
 
 Owner request: a customer with several AI keys should pick which one each service uses, from the service page. New optional field `config.aiProvider` on agent/automation rows (`auto` default — no data migration; old rows read as `auto`). Editable by the owner via `PATCH /userservices/:id`; validated against auto/openai/anthropic/gemini. Runs require the chosen provider's key and pass `settings.ai_provider`; the tracker's document reading uses only the chosen provider (clear `no_key` message otherwise). Frontend: "AI key" card on the service Overview (key added / no key yet per provider, inline Add key dialog). Chatbots already had this (Overview → AI Model). Tracker e2e 65/65, agent 68/68, unit 140.

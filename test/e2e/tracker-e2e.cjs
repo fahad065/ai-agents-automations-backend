@@ -256,7 +256,10 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     await sleep(800);
     const s = JSON.parse(mongo(`JSON.stringify(db.userservices.findOne({_id:ObjectId("${id}")}).config.tracker)`));
     ok('reminder days saved from the Reminders tab', s.reminderOffsets.includes(14) && s.reminderOffsets.includes(90));
-    await api(ownerTok, 'PATCH', T('/settings'), { reminderHour: 0 });
+    const m45 = await api(ownerTok, 'PATCH', T('/settings'), { reminderHour: 8, reminderMinute: 45 });
+    const m20 = await api(ownerTok, 'PATCH', T('/settings'), { reminderMinute: 20 });
+    ok('send time takes minutes in 15-minute steps (08:45 ok, :20 refused)', m45.status === 200 && (m45.data?.data || m45.data).reminderMinute === 45 && m20.status === 400, `${m45.status},${m20.status}`);
+    await api(ownerTok, 'PATCH', T('/settings'), { reminderHour: 0, reminderMinute: 0 });
 
     const wrong = await api(adminTok, 'POST', '/userservices/cron/trigger', { secret: 'nope', job: 'tracker-reminders' });
     const notAdmin = await api(ownerTok, 'POST', '/userservices/cron/trigger', { secret: CRON_SECRET, job: 'tracker-reminders' });

@@ -54,7 +54,8 @@ export class DocumentTrackerReminders {
       if (!t.isFreeForever && t.status === UserServiceStatus.TRIAL && t.trialEndDate && new Date(t.trialEndDate) < now) continue;
       const settings = readSettings(t.config?.tracker);
       const local = localNow(settings.timezone, now);
-      if (local.hour < settings.reminderHour) continue;
+      // Not before the tracker's local send time (hour:minute; the check runs every 15 min).
+      if (local.hour * 60 + local.minute < settings.reminderHour * 60 + settings.reminderMinute) continue;
       try {
         if (t.config?.tracker?.lastDigestDate !== local.date) sent += await this.digest(t, settings, local.date, now);
         if (isProOrAbove(t.plan?.tier) && settings.monthlyReport && local.day === 1 && t.config?.tracker?.lastMonthlyReport !== local.month) {

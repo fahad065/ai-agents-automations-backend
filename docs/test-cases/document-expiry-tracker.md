@@ -2,7 +2,7 @@
 
 Service: `document-expiry-tracker` (automation, Pipeline Type `document_tracker`) · Tiers: **Basic** $29 / **Pro** $59 (Custom = contact us)
 Automated by: `test/e2e/tracker-e2e.cjs` (see `test/e2e/README.md`) + unit tests `src/modules/document-tracker/tracker-rules.spec.ts`, `src/modules/uploads/*.spec.ts`, Python `tests/test_document_read.py`
-Last full run: **2026-12-08 — 74 / 74 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
+Last full run: **2026-12-08 — 75 / 75 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
 
 How to read this: **Input** is what the owner, another customer, the admin
 or the Python job does. **Expected** is what must happen. **Via**: UI =
@@ -100,6 +100,7 @@ test files — it proves the plumbing, not the quality of a real model.
 | 7.4 | Daily digest | `cron/trigger {job:"tracker-reminders"}` at reminder hour 0 | ONE email to the owner: "📅 3 documents coming up for renewal" (forklift 5 days, licence 55, van 40) | Log |
 | 7.5 | No repeats | — | Stage keys recorded (e.g. `exp:<date>:7`) | DB |
 | 7.6 | Same day again | Trigger again | 0 emails (tracker claimed for the day) | API + Log |
+| 7.6b | Late same-day change | Today's check found nothing; a document expiring in 3 days is added | Next check sends ONE email with only that document; nothing earlier repeats | API + Log |
 | 7.7 | Nobody else | — | Nothing to the other customer | Log |
 
 ## 8. Renew, archive, export, delete

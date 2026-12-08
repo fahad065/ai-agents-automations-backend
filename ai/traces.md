@@ -11,6 +11,12 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-08 — Tracker: a later change re-opens an empty reminder day
+- Owner set 9:15 PM, then 9:30 PM, and got no email. Cause: the day is claimed at the first check at/after the send time even when nothing is due, so a new send time, new reminder days or a document added later that day waited until tomorrow. (Also: only confirmed documents whose days left have reached a picked reminder day produce an email.)
+- Now an empty check sets `lastDigestEmpty`; `reopenToday()` (settings change, document added/confirmed/edited/renewed/restored, import) clears the claim so the next 15-minute check looks again. Repeats stay impossible: each document keeps the stages it was sent. E2e case 7.6b.
+
+---
+
 ## 2026-12-08 — My Services card for the tracker
 - Owner saw "Schedule: Daily 10:30 PM" on the tracker's card while reminders were set to 9:15 PM Dubai: the card showed the agent schedule (the subscribe form's 22:30 default), which the tracker never uses; "Runs 0" because file reads never counted as runs.
 - Views now carry `trackerReminder {hour, minute, timezone}` for trackers, and the list endpoints add `usage` (one aggregate per page). Tracker e2e checks the card.

@@ -116,7 +116,14 @@ export class DocumentTrackerReminders {
         },
       });
     }
-    if (!perRecipient.size) return 0;
+    if (!perRecipient.size) {
+      // Nothing due: a change made later today (new send time, new reminder
+      // days, a document added or confirmed) re-opens the day — see
+      // DocumentTrackerService.reopenToday(). Stage keys still stop repeats.
+      await this.serviceModel.updateOne({ _id: t._id }, { $set: { 'config.tracker.lastDigestEmpty': true } });
+      return 0;
+    }
+    await this.serviceModel.updateOne({ _id: t._id }, { $unset: { 'config.tracker.lastDigestEmpty': 1 } });
 
     // Record first, then send: a crash between the two skips a reminder
     // rather than repeating it.

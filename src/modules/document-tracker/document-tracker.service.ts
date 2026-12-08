@@ -87,6 +87,16 @@ export class DocumentTrackerService implements OnModuleInit {
     return item;
   }
 
+  // Today's reminder check ran but had nothing to send: let the next
+  // 15-minute check look again after this change. Never repeats a reminder
+  // (each document keeps the stages it was sent), so this is safe to call.
+  private async reopenToday(row: PipelineUserServiceDocument) {
+    await this.serviceModel.updateOne(
+      { _id: row._id, 'config.tracker.lastDigestEmpty': true },
+      { $unset: { 'config.tracker.lastDigestDate': 1, 'config.tracker.lastDigestEmpty': 1 } },
+    );
+  }
+
   private async logAdmin(caller: Caller, row: PipelineUserServiceDocument, action: ActivityAction, description: string, entityId?: string) {
     if (!caller.isAdmin || String(row.userId) === caller.userId) return;
     await this.activity.record({
@@ -333,6 +343,7 @@ export class DocumentTrackerService implements OnModuleInit {
       await this.releaseImports(row, 1);
       throw err;
     }
+    await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.CREATE, `Admin added "${item.title}" to the tracker`, String(item._id));
     await this.startRead(row, item);
     return this.view(item, this.today(row));
@@ -349,6 +360,7 @@ export class DocumentTrackerService implements OnModuleInit {
       ...fields, userId: row.userId, userserviceId: row._id, status: TrackedItemStatus.ACTIVE, source: 'manual',
     });
     await this.flagDuplicate(row, item);
+    await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.CREATE, `Admin added "${item.title}" to the tracker`, String(item._id));
     return this.view(item, this.today(row));
   }
@@ -382,6 +394,7 @@ export class DocumentTrackerService implements OnModuleInit {
       await this.releaseImports(row, docs.length);
       throw err;
     }
+    await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.CREATE, `Admin imported ${docs.length} documents`);
     return { imported: docs.length };
   }
@@ -428,6 +441,7 @@ export class DocumentTrackerService implements OnModuleInit {
     if ('documentNumber' in fields || 'holderName' in fields) {
       item.duplicateOfId = undefined; await item.save(); await this.flagDuplicate(row, item);
     }
+    await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.UPDATE, `Admin edited "${item.title}"`, itemId);
     return this.view(await this.item(row, itemId), this.today(row));
   }
@@ -450,6 +464,7 @@ export class DocumentTrackerService implements OnModuleInit {
       item.remindersSent = []; item.lastOverdueReminderAt = undefined;
     }
     await item.save();
+    if (!archived) await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.UPDATE, `Admin ${archived ? 'archived' : 'restored'} "${item.title}"`, itemId);
     return this.view(item, this.today(row));
   }
@@ -489,6 +504,7 @@ export class DocumentTrackerService implements OnModuleInit {
     }
     old.status = TrackedItemStatus.RENEWED;
     await old.save();
+    await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.UPDATE, `Admin renewed "${old.title}"`, String(next._id));
     if (file) await this.startRead(row, next);
     return this.view(next, this.today(row));
@@ -535,7 +551,10 @@ export class DocumentTrackerService implements OnModuleInit {
     const patch = cleanSettingsPatch(body, row.plan?.tier);
     const $set: Record<string, any> = {};
     for (const [k, v] of Object.entries(patch)) $set[`config.tracker.${k}`] = v;
-    if (Object.keys($set).length) await this.serviceModel.updateOne({ _id: row._id }, { $set });
+    if (Object.keys($set).length) {
+      await this.serviceModel.updateOne({ _id: row._id }, { $set });
+      await this.reopenToday(row);
+    }
     await this.logAdmin(caller, row, ActivityAction.UPDATE, 'Admin changed the tracker reminder settings');
     return this.settingsOf(await this.serviceModel.findById(row._id).lean());
   }

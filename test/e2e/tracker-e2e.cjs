@@ -325,6 +325,19 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     const r2 = await api(adminTok, 'POST', '/userservices/cron/trigger', { secret: CRON_SECRET, job: 'tracker-reminders' });
     ok('second run the same day sends nothing', r2.data?.emails === 0 && calls().filter((c) => c.kind === 'email').length === before + mails.length, JSON.stringify(r2.data));
     ok('nothing to the other customer', !mails.some((m) => JSON.stringify(m.to).includes(OTHER.email)));
+
+    // Today's check already ran and found nothing to send (as when the owner
+    // changes the send time or adds a document later that day): a document
+    // added now is still reminded today, and nothing already sent repeats.
+    mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"config.tracker.lastDigestEmpty":true}})`);
+    const late = await api(ownerTok, 'POST', T('/items'), { title: 'Fire extinguisher service', expiryDate: iso(3) });
+    const lateId = (late.data?.data || late.data)?._id;
+    const before3 = calls().filter((c) => c.kind === 'email').length;
+    const r3 = await api(adminTok, 'POST', '/userservices/cron/trigger', { secret: CRON_SECRET, job: 'tracker-reminders' });
+    const mails3 = calls().filter((c) => c.kind === 'email').slice(before3);
+    const fire = items('{title:"Fire extinguisher service"}')[0];
+    ok('a document added after an empty check is reminded the same day (only that one)', r3.data?.emails === 1 && mails3.length === 1 && (fire?.remindersSent || []).some((k) => k.startsWith(`exp:${iso(3)}:`)) && !/3 documents/.test(mails3[0]?.subject || ''), `${JSON.stringify(r3.data)} ${mails3.map((m) => m.subject).join(' | ')}`);
+    if (lateId) await api(ownerTok, 'DELETE', T(`/items/${lateId}`));
   }, page);
 
   section = 'Renew, archive, export, delete';

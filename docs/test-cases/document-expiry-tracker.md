@@ -2,7 +2,7 @@
 
 Service: `document-expiry-tracker` (automation, Pipeline Type `document_tracker`) · Tiers: **Basic** $29 / **Pro** $59 (Custom = contact us)
 Automated by: `test/e2e/tracker-e2e.cjs` (see `test/e2e/README.md`) + unit tests `src/modules/document-tracker/tracker-rules.spec.ts`, `src/modules/uploads/*.spec.ts`, Python `tests/test_document_read.py`
-Last full run: **2026-12-08 — 66 / 66 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
+Last full run: **2026-12-08 — 67 / 67 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
 
 How to read this: **Input** is what the owner, another customer, the admin
 or the Python job does. **Expected** is what must happen. **Via**: UI =
@@ -90,7 +90,7 @@ test files — it proves the plumbing, not the quality of a real model.
 | # | Case | Input | Expected | Via |
 |---|---|---|---|---|
 | 7.1 | Time zone shown | Reminders tab | Asia/Dubai | UI |
-| 7.2 | Reminder days | Turn on "14 days", save | Saved with the defaults | UI + DB |
+| 7.2 | Reminder days | Reminder-days dropdown: tick "14 days", add 21 via "Other", save | Chips shown in the field; saved with the defaults | UI + DB |
 | 7.2b | Send time in minutes | PATCH settings 08:45, then :20 | 08:45 saved; :20 refused (15-minute steps) | API |
 | 7.3 | Trigger protected | Wrong CRON_SECRET / non-admin | 401 / 403 | API |
 | 7.4 | Daily digest | `cron/trigger {job:"tracker-reminders"}` at reminder hour 0 | ONE email to the owner: "📅 3 documents coming up for renewal" (forklift 5 days, licence 55, van 40) | Log |

@@ -249,20 +249,20 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     await page.getByTestId('tab-reminders').click();
     await page.getByTestId('tracker-offsets').waitFor();
     ok('time zone shown as Asia/Dubai', await page.getByText('Asia/Dubai').first().isVisible());
-    // Reminder days are a multi-select dropdown: tick 14 days, add 21 through "Other", close.
+    // Reminder days are a multi-select dropdown: tick 15 days, add 21 through "Custom days", close.
     await page.getByTestId('tracker-offsets').getByRole('button').first().click();
-    await page.getByRole('option', { name: '14 days', exact: true }).click();
-    await page.getByRole('option', { name: /add a number of days/ }).click();
-    await page.getByPlaceholder('Days (0–365)').fill('21');
+    await page.getByRole('option', { name: '15 days', exact: true }).click();
+    await page.getByRole('option', { name: 'Custom days', exact: true }).click();
+    await page.getByPlaceholder('e.g. 39, 18 or 9').fill('21');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await page.keyboard.press('Escape');
-    ok('reminder days dropdown shows the picks as chips', await page.getByTestId('tracker-offsets').getByText('21 days').isVisible() && await page.getByTestId('tracker-offsets').getByText('14 days').isVisible());
+    ok('reminder days dropdown shows the picks as chips', await page.getByTestId('tracker-offsets').getByText('21 days').isVisible() && await page.getByTestId('tracker-offsets').getByText('15 days').isVisible());
     // Earlier success toasts sit over the bottom-right Save button for a few seconds.
     await page.locator('[data-sonner-toast]').first().waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
     await page.getByTestId('tracker-settings-save').click();
     await sleep(800);
     const s = JSON.parse(mongo(`JSON.stringify(db.userservices.findOne({_id:ObjectId("${id}")}).config.tracker)`));
-    ok('reminder days saved from the Reminders tab', s.reminderOffsets.includes(14) && s.reminderOffsets.includes(21) && s.reminderOffsets.includes(90), JSON.stringify(s.reminderOffsets));
+    ok('reminder days saved from the Reminders tab', s.reminderOffsets.includes(15) && s.reminderOffsets.includes(21) && s.reminderOffsets.includes(90), JSON.stringify(s.reminderOffsets));
     const m45 = await api(ownerTok, 'PATCH', T('/settings'), { reminderHour: 8, reminderMinute: 45 });
     const m20 = await api(ownerTok, 'PATCH', T('/settings'), { reminderMinute: 20 });
     ok('send time takes minutes in 15-minute steps (08:45 ok, :20 refused)', m45.status === 200 && (m45.data?.data || m45.data).reminderMinute === 45 && m20.status === 400, `${m45.status},${m20.status}`);

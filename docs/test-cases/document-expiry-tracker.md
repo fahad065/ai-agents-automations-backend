@@ -90,7 +90,7 @@ test files — it proves the plumbing, not the quality of a real model.
 | # | Case | Input | Expected | Via |
 |---|---|---|---|---|
 | 7.1 | Time zone shown | Reminders tab | Asia/Dubai | UI |
-| 7.2 | Reminder days | Reminder-days dropdown: tick "14 days", add 21 via "Other", save | Chips shown in the field; saved with the defaults | UI + DB |
+| 7.2 | Reminder days | Reminder-days dropdown: tick "15 days", add 21 via "Custom days", save | Chips shown in the field; saved with the defaults | UI + DB |
 | 7.2b | Send time in minutes | PATCH settings 08:45, then :20 | 08:45 saved; :20 refused (15-minute steps) | API |
 | 7.3 | Trigger protected | Wrong CRON_SECRET / non-admin | 401 / 403 | API |
 | 7.4 | Daily digest | `cron/trigger {job:"tracker-reminders"}` at reminder hour 0 | ONE email to the owner: "📅 3 documents coming up for renewal" (forklift 5 days, licence 55, van 40) | Log |

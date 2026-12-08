@@ -55,6 +55,12 @@ export class DocumentTrackerController {
     return this.tracker.importRows(sid, who(req), body);
   }
 
+  // What the AI read from one file (File reading tab).
+  @Get(':sid/reads/:runId')
+  readResult(@Req() req: any, @Param('sid') sid: string, @Param('runId') runId: string) {
+    return this.tracker.readResult(sid, runId, who(req));
+  }
+
   @Get(':sid/items/:id')
   one(@Req() req: any, @Param('sid') sid: string, @Param('id') id: string) {
     return this.tracker.getOne(sid, id, who(req));

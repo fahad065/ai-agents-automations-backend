@@ -282,6 +282,31 @@ export class DocumentTrackerService implements OnModuleInit {
     return this.view(await this.item(row, itemId), this.today(row));
   }
 
+  // What one AI read captured (File reading tab). Only the document's latest
+  // read is kept; an older run of a file read again, or of a deleted file, has none.
+  async readResult(serviceId: string, runId: string, caller: Caller) {
+    const row = await this.tracker(serviceId, caller);
+    const id = String(runId || '').slice(0, 100);
+    const item = id ? await this.itemModel.findOne({ userserviceId: row._id, extractionRunId: id }).lean() : null;
+    if (!item) return { found: false };
+    const x: any = (item as any).extracted || {};
+    return {
+      found: true,
+      itemId: String(item._id),
+      title: item.title,
+      fileName: (item as any).fileName || '',
+      status: item.status,
+      extractionStatus: (item as any).extractionStatus || null,
+      extractionError: (item as any).extractionError || null,
+      fields: x.fields || {},
+      ambiguous: Array.isArray(x.ambiguous) ? x.ambiguous : [],
+      confidence: typeof x.confidence === 'number' ? x.confidence : null,
+      provider: x.provider || null,
+      model: x.model || null,
+      readAt: x.at || null,
+    };
+  }
+
   // ── Adding documents ────────────────────────────────────────────────────
 
   private defaultTitle(fileName: string) {

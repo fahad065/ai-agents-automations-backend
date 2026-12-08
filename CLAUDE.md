@@ -117,6 +117,7 @@ document-tracker  (all scoped to :sid = the owner's tracker subscription; anothe
                 GET :sid/summary | :sid/items (?state=needs_review|expiring|expired|active|archived|renewed|all, ?search, page ≤100) | :sid/items/:id | :sid/items/:id/file (5-min link) | :sid/export.csv
                 POST :sid/items ({key,name} after an upload → AI read; else typed in) | :sid/items/import (≤500 rows, all-or-nothing)
                 PATCH :sid/items/:id ({…, confirm:true}) · POST :sid/items/:id/confirm | renew | archive | restore | read · DELETE :sid/items/:id · PATCH :sid/settings
+                GET :sid/reads/:runId (what one AI read captured — File reading tab; only the document's latest read)
                 GET internal/runs/:runId/file (Python, x-pipeline-secret; only while that file is being read)
 ```
 

@@ -144,6 +144,29 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     ok('list shows 3 rows with Review buttons', (await page.getByTestId('tracker-row').count()) === 3 && (await page.getByTestId('tracker-review').count()) === 3);
     ok('failed read is explained on the row', /Couldn.t read it/.test(await page.getByTestId('tracker-list').innerText()));
     await page.screenshot({ path: path.join(SHOTS, 'tracker-needs-review.png') });
+
+    // File reading tab: each read shows what the AI captured.
+    await page.getByTestId('tab-runs').click();
+    await page.getByTestId('runs-list').waitFor();
+    const rowsBtn = page.getByTestId('runs-list').locator(':scope > div > button');
+    let licText = '', ambText = '';
+    for (let i = 0; i < await rowsBtn.count(); i++) {
+      await rowsBtn.nth(i).click();
+      const box = page.getByTestId('runs-list').locator(':scope > div').nth(i);
+      await box.locator('[data-testid="read-result"], [data-testid="read-result-none"], .text-destructive').first().waitFor({ timeout: 10000 }).catch(() => {});
+      const t = await box.innerText();
+      if (/TL-12345/.test(t)) licText = t;
+      if (/Fire insurance/.test(t) && /What the AI read/i.test(t)) ambText = t;
+      await rowsBtn.nth(i).click();
+    }
+    ok('File reading shows what the AI read (holder, number, expiry, provider)', /Acme Trading LLC/.test(licText) && /Number \/ ID\s+TL-12345/.test(licText) && /Expiry date/.test(licText) && /Claude/.test(licText), licText.slice(0, 300));
+    ok('…and marks a date it was not sure about', /Expiry date\s+Not sure — please check/.test(ambText), ambText.slice(0, 300));
+    const other = await api(otherTok, 'GET', `/document-tracker/${id}/reads/${items(`{fileName:"trade-licence.pdf"}`)[0].extractionRunId}`);
+    ok('another customer cannot see what was read — 404', other.status === 404, String(other.status));
+    await page.getByTestId('runs-list').locator(':scope > div').filter({ hasText: 'Trade licence' }).locator(':scope > button').click();
+    await page.getByTestId('read-result').waitFor({ timeout: 10000 }).catch(() => {});
+    await page.screenshot({ path: path.join(SHOTS, 'tracker-file-reading.png'), fullPage: true });
+    await page.getByTestId('tab-documents').click();
   }, page);
 
   section = 'Review';

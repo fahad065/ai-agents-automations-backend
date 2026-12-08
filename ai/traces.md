@@ -11,6 +11,13 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-08 — Tracker: File reading shows what the AI read
+- Owner asked: the File reading accordion only showed the log ("read successfully…"); show the details the AI captured.
+- New `GET /document-tracker/:sid/reads/:runId` returns the document's `extracted` read (title, type, holder, number/ID, issuer, issue/expiry/renewal dates, notice days, auto-renew, unsure fields, provider/model/confidence). Owner-scoped like every tracker route (another customer 404). Nothing new is stored: it is the read already kept on the document; a file read again keeps only its newest read, so an older run says so.
+- Frontend `ReadResultPanel` in `service-detail-page.tsx` shows it as a table above the log; unsure fields read "Not sure — please check"; Needs-review documents remind the customer nothing is tracked until Confirm & track.
+
+---
+
 ## 2026-12-08 — Tracker reminders: send time in minutes
 
 Reminder send time is now hour + minute in 15-minute steps (`config.tracker.reminderMinute` 0/15/30/45, default 0 — old trackers read as :00); the cron compares local hour:minute. The Reminders tab has a 15-minute time picker, a line explaining when the next reminder goes out, and Save moved into the card header (success toasts used to cover it). Tracker e2e 66/66.

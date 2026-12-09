@@ -8,6 +8,7 @@ import { User, UserSchema } from '../users/schemas/user.schema';
 import { EmailModule } from '../email/email.module';
 import { ServicesModule } from '../services/services.module';
 import { SubscriptionBillingService } from './subscription-billing.service';
+import { SubscriptionRenewalCron } from './subscription-renewal.cron';
 
 @Module({
   imports: [
@@ -20,7 +21,7 @@ import { SubscriptionBillingService } from './subscription-billing.service';
     ServicesModule,
   ],
   controllers: [BillingController],
-  providers: [BillingService, SubscriptionBillingService],
+  providers: [BillingService, SubscriptionBillingService, SubscriptionRenewalCron],
   exports: [BillingService, SubscriptionBillingService],
 })
 export class BillingModule {}

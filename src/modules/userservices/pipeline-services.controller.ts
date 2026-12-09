@@ -7,6 +7,7 @@ import { Public } from '../auth/decorators/public.decorator';
 import { PipelineServicesService } from './pipeline-services.service';
 import { ModuleRef } from '@nestjs/core';
 import { DocumentTrackerReminders } from '../document-tracker/document-tracker.reminders';
+import { SubscriptionRenewalCron } from '../billing/subscription-renewal.cron';
 
 // Agents/automations a customer owns (userservices, type agent|automation).
 // Chatbots keep their own /chatbots routes, except the admin subscription
@@ -62,6 +63,10 @@ export class PipelineServicesController {
     // Document tracker: send any reminders that are due now.
     if ((body as any)?.job === 'tracker-reminders') {
       return this.moduleRef.get(DocumentTrackerReminders, { strict: false }).runDue();
+    }
+    // Paid months: renewal reminders + lapse to Payment due.
+    if ((body as any)?.job === 'renewals') {
+      return this.moduleRef.get(SubscriptionRenewalCron, { strict: false }).run();
     }
     return this.service.runScheduledServices();
   }

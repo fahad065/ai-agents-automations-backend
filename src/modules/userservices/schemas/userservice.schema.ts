@@ -98,6 +98,11 @@ export class UserServiceBase {
   // Set once the "trial ends in 5 days" email went out, so it never repeats.
   @Prop()
   trialReminderSentAt?: Date;
+
+  // The renewal date the "renewal due in 5 days" email was sent for, so each
+  // paid month gets exactly one reminder (subscription-renewal.cron.ts).
+  @Prop()
+  renewalReminderFor?: Date;
 }
 
 @Schema({ timestamps: true, collection: 'userservices' })

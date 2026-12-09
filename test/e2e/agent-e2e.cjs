@@ -338,6 +338,55 @@ async function login(page, who) {
     await actx.close();
   });
 
+  section = 'Renewals';
+  await step('paid month: reminder 5 days before, early payment, lapse, payment', async () => {
+    const emails = () => fs.readFileSync(path.join(E, 'calls.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.kind === 'email');
+    const adminT = (await api(null, 'POST', '/auth/login', { email: ADMIN.email, password: ADMIN.password })).data.accessToken;
+    const otherT = (await api(null, 'POST', '/auth/login', { email: OTHER.email, password: OTHER.password })).data.accessToken;
+    const svc = mongo('db.services.findOne({slug:"selftest-agent"})._id.toString()');
+    const sub = await api(otherT, 'POST', '/userservices/subscribe', { serviceId: svc, tier: 'basic' });
+    const rid = String(sub.data._id);
+    await api(adminT, 'POST', `/userservices/${rid}/confirm-payment`, { kind: 'monthly' });
+    ok('paid → active, next renewal in 30 days', row(rid).status === 'active' && Math.round((new Date(row(rid).nextRenewalDate) - Date.now()) / 864e5) === 30);
+    const trig = () => api(adminT, 'POST', '/userservices/cron/trigger', { secret: 'e2e-cron-secret', job: 'renewals' });
+    const in3 = new Date(Date.now() + 3 * 864e5).toISOString();
+    mongo(`db.userservices.updateOne({_id:ObjectId("${rid}")},{$set:{nextRenewalDate:new Date("${in3}")}})`);
+    let before = emails().length;
+    const r1 = await trig();
+    const sent = emails().slice(before).filter((m) => /renews in 3 days/.test(m.subject));
+    ok('5 days before the end: one renewal reminder with the amount', r1.status === 201 && sent.length === 1 && JSON.stringify(sent[0].to).includes(OTHER.email) && /USD 29|\$29/.test(sent[0].subject), JSON.stringify(r1.data));
+    ok('…and a dashboard notice', mongo(`db.notifications.countDocuments({"metadata.kind":"renewal_reminder","metadata.userserviceId":"${rid}"})`) === '1');
+    before = emails().length;
+    await trig();
+    ok('the reminder is sent once per month', !emails().slice(before).some((m) => /renews in/.test(m.subject)));
+    await api(adminT, 'POST', `/userservices/${rid}/confirm-payment`, { kind: 'monthly' });
+    ok('paying early: the new month starts when this one ends (no lost days)', Math.round((new Date(row(rid).nextRenewalDate) - Date.now()) / 864e5) === 33, String(row(rid).nextRenewalDate));
+    const past = new Date(Date.now() - 864e5).toISOString();
+    mongo(`db.userservices.updateOne({_id:ObjectId("${rid}")},{$set:{nextRenewalDate:new Date("${past}")}})`);
+    before = emails().length;
+    await trig();
+    const after = emails().slice(before);
+    ok('month ended unpaid → Payment due', row(rid).status === 'past_due');
+    ok('…customer told it is paused (nothing deleted)', after.some((m) => /is paused — payment due/.test(m.subject) && JSON.stringify(m.to).includes(OTHER.email)));
+    ok('…admin alerted', after.some((m) => /Payment due: /.test(m.subject)));
+    await api(otherT, 'POST', '/api-keys', { provider: 'openai', label: 'OpenAI', key: 'sk-e2e-other' });
+    const run = await api(otherT, 'POST', `/userservices/${rid}/run`);
+    ok('…and it stops running', run.status >= 400, String(run.status));
+    before = emails().length;
+    await trig();
+    ok('no repeat emails on the next check', !emails().slice(before).some((m) => /paused|Payment due/.test(m.subject)));
+    await api(adminT, 'POST', `/userservices/${rid}/confirm-payment`, { kind: 'monthly' });
+    ok('payment confirmed → active again for 30 days from today', row(rid).status === 'active' && Math.round((new Date(row(rid).nextRenewalDate) - Date.now()) / 864e5) === 30);
+    const inv = JSON.parse(mongo(`JSON.stringify(db.billings.find({userserviceId:ObjectId("${rid}"),status:"paid"}).toArray())`));
+    const nums = inv.map((b) => b.invoiceNumber);
+    ok('every confirmed month gets its own numbered invoice, saved as a PDF', inv.length === 3 && new Set(nums).size === 3 && nums.every((n) => /^LM-\d{4}-\d{4}$/.test(n)) && inv.every((b) => b.invoiceKey && b.periodEnd), JSON.stringify(nums));
+    ok('…and emailed to the customer', emails().filter((m) => JSON.stringify(m.to).includes(OTHER.email) && (m.attachments || []).some((a) => /LM-\d{4}-\d{4}\.pdf/.test(a.filename))).length >= 3);
+    mongo(`db.userservices.updateOne({_id:ObjectId("${rid}")},{$set:{isFreeForever:true,nextRenewalDate:new Date("${past}")}})`);
+    await trig();
+    ok('free-forever services are never paused', row(rid).status === 'active');
+    await api(adminT, 'DELETE', `/userservices/${rid}`);
+  });
+
   section = 'Remember me';
   await step('session length follows the checkbox', async () => {
     const exp = (t) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString()).exp * 1000 - Date.now();

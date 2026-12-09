@@ -761,6 +761,58 @@ export class EmailService {
     return `${currency === 'USD' ? '$' : currency + ' '}${amount.toLocaleString()}`;
   }
 
+  // Paid month ending in a few days (subscription-renewal.cron.ts).
+  async sendRenewalReminderEmail(
+    user: { name: string; email: string },
+    d: { serviceName: string; daysLeft: number; renewalDate: Date; amount: number; currency: string; link: string },
+  ): Promise<void> {
+    const date = d.renewalDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+    const html = this.base(`
+      <div style="padding:32px 36px 8px;text-align:center;">
+        <div style="font-size:44px;margin-bottom:10px;">🗓️</div>
+        <h1 style="color:#e5e5e5;font-size:21px;font-weight:700;margin:0 0 6px;">"${escapeHtml(d.serviceName)}" renews in ${d.daysLeft} day${d.daysLeft === 1 ? '' : 's'}</h1>
+        <p style="color:#737373;font-size:14px;margin:0;">Next month starts ${date}</p>
+      </div>
+      <div style="padding:20px 36px 32px;">
+        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 20px;">Hi ${escapeHtml(user.name || 'there')}, please send next month's payment before ${date} so it keeps running without a break.</p>
+        <div style="background:#1a1a1a;border:1px solid rgba(124,58,237,0.25);border-radius:12px;padding:18px;margin-bottom:22px;">
+          <p style="color:#a78bfa;font-size:14px;font-weight:600;margin:0 0 6px;">Amount: ${this.formatMoney(d.amount, d.currency)} for the next 30 days</p>
+          <p style="color:#737373;font-size:13px;margin:4px 0 0;">• Bank transfer — the details and an "I've paid" form are on the Billing tab</p>
+          <p style="color:#737373;font-size:13px;margin:4px 0 0;">• Paying early is fine: the new month starts when this one ends</p>
+          <p style="color:#737373;font-size:13px;margin:4px 0 0;">• You get a numbered invoice by email once we confirm it</p>
+        </div>
+        <div style="text-align:center;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:600;font-size:15px;">Go to Billing →</a></div>
+        <p style="color:#525252;font-size:12px;margin:22px 0 0;text-align:center;">Questions? Reply to this email or write to billing@logicmate.io</p>
+      </div>
+    `);
+    await this.send(user.email, `🗓️ "${d.serviceName}" renews in ${d.daysLeft} day${d.daysLeft === 1 ? '' : 's'} — ${this.formatMoney(d.amount, d.currency)}`, html, undefined, undefined, this.replyTo.billing);
+  }
+
+  // Paid month ended without a confirmed payment → Payment due.
+  async sendRenewalLapsedEmail(
+    user: { name: string; email: string },
+    d: { serviceName: string; amount: number; currency: string; isChatbot: boolean; link: string },
+  ): Promise<void> {
+    const stopped = d.isChatbot ? 'Your chatbot has stopped answering customers' : 'It has stopped running';
+    const html = this.base(`
+      <div style="padding:32px 36px 8px;text-align:center;">
+        <div style="font-size:44px;margin-bottom:10px;">⏸️</div>
+        <h1 style="color:#ef4444;font-size:21px;font-weight:700;margin:0 0 6px;">"${escapeHtml(d.serviceName)}" is paused — payment due</h1>
+      </div>
+      <div style="padding:20px 36px 32px;">
+        <p style="color:#a3a3a3;font-size:15px;line-height:1.6;margin:0 0 20px;">Hi ${escapeHtml(user.name || 'there')}, your paid month has ended and we haven't received the next payment yet. ${stopped} until it's paid. Nothing is deleted — your settings and data are all kept.</p>
+        <div style="background:#1a1a1a;border:1px solid rgba(239,68,68,0.25);border-radius:12px;padding:18px;margin-bottom:22px;">
+          <p style="color:#ef4444;font-size:14px;font-weight:600;margin:0 0 6px;">Amount due: ${this.formatMoney(d.amount, d.currency)}</p>
+          <p style="color:#737373;font-size:13px;margin:4px 0 0;">• Pay by bank transfer and tell us on the Billing tab</p>
+          <p style="color:#737373;font-size:13px;margin:4px 0 0;">• It starts again as soon as we confirm the payment</p>
+          <p style="color:#737373;font-size:13px;margin:4px 0 0;">• Already paid? Reply with your transfer reference and we'll sort it out</p>
+        </div>
+        <div style="text-align:center;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#ef4444,#dc2626);color:white;text-decoration:none;padding:13px 30px;border-radius:10px;font-weight:600;font-size:15px;">Pay now →</a></div>
+      </div>
+    `);
+    await this.send(user.email, `⏸️ "${d.serviceName}" is paused — payment due`, html, undefined, undefined, this.replyTo.billing);
+  }
+
   async sendChatbotTrialExpiringEmail(
     user: { name: string; email: string },
     data: { chatbotId: string; chatbotName: string; daysLeft: number; trialEndDate: Date; monthlyFee: number; setupFee: number; currency: string },

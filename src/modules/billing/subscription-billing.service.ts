@@ -168,7 +168,11 @@ export class SubscriptionBillingService {
       if (proPrice !== null) row.set('plan.monthlyFee', proPrice);
     }
     if ((row.plan?.monthlyFee || 0) > 0) {
-      const next = new Date(now);
+      // A month paid before the current one ends runs on from its end date,
+      // so paying early (after the 5-day reminder) never loses days.
+      const current = row.nextRenewalDate ? new Date(row.nextRenewalDate) : null;
+      const base = dto.kind === 'monthly' && current && current > now ? current : now;
+      const next = new Date(base);
       next.setDate(next.getDate() + 30);
       row.nextRenewalDate = next;
       row.status = UserServiceStatus.ACTIVE;

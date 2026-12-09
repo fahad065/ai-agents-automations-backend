@@ -11,6 +11,10 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-09 — Paid-month renewals
+- Gap found: after the first payment nothing looked at `nextRenewalDate` — no reminder, and an unpaid month kept running. New `billing/subscription-renewal.cron.ts` (09:30 UTC): reminder 5 days before (email + notice, once per renewal date via `userservices.renewalReminderFor`), then active → past_due when the date passes unpaid (email, notice, admin alert). Early monthly payments now extend from the current end date instead of from today. Quotations stay out until Stripe (owner, 2026-12-09). Agent e2e "Renewals" section (14 checks incl. one numbered, saved and emailed invoice per confirmed month).
+- Dashboard hydration fix: the overview renders after mount (the signed-in user is only in the browser).
+
 ## 2026-12-09 — Remember me, new Dashboard (customer + admin), Browse Services
 - **Remember me:** refresh token 30 days when ticked, 12 h otherwise (`SESSION_REMEMBERED/DEFAULT` in `auth.service.ts`); `rem` + `jti` in the refresh payload; refresh now verifies the JWT expiry. Two real bugs fixed: register and verify-email never saved a refresh token (new signups were signed out after 15 min), and the stored refresh hash was bcrypt, which reads only 72 characters, so any old refresh token of the same user still worked — now SHA-256 of the whole token (old hashes accepted once). Frontend `src/lib/session.ts`: the dashboard gate cookie is a browser-session cookie without Remember me (30 days with), `lm_session` marks the browser session. Cookie Policy text to paste: `docs/legal/cookie-policy-sign-in.md`.
 - **Dashboard:** new `dashboard` module (read-only aggregations on `userservices`, `billings`, `users`, `services`, `trackeditems`, `documents`, `apikeys`). Customer: services / monthly billing / API keys / next payment cards + "My services" and "Billing per service" tables. Admin: customers, catalog, billing this month (expected, received, awaiting), documents, invoices + subscriptions, newest customers, invoices & payments tables. Quotations aren't stored anywhere yet (quote requests are emailed, not saved; Quotation builder is #4 on the plan).

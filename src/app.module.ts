@@ -14,6 +14,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { PipelineRunsModule } from './modules/pipeline-runs/pipeline-runs.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { FeedbackModule } from './modules/feedback/feedback.module';
+import { ContactModule } from './modules/contact/contact.module';
 import { ServicesModule } from './modules/services/services.module';
 import { PipelineServicesModule } from './modules/userservices/pipeline-services.module';
 import { EmailModule } from './modules/email/email.module';
@@ -84,6 +85,7 @@ import { DocumentTrackerModule } from './modules/document-tracker/document-track
     PipelineRunsModule,
     BillingModule,
     FeedbackModule,
+    ContactModule,
     ServicesModule,
     PipelineServicesModule,
     EmailModule,

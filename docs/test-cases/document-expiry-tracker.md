@@ -2,7 +2,7 @@
 
 Service: `document-expiry-tracker` (automation, Pipeline Type `document_tracker`) · Tiers: **Basic** $29 / **Pro** $59 (Custom = contact us)
 Automated by: `test/e2e/tracker-e2e.cjs` (see `test/e2e/README.md`) + unit tests `src/modules/document-tracker/tracker-rules.spec.ts`, `src/modules/uploads/*.spec.ts`, Python `tests/test_document_read.py`
-Last full run: **2026-12-08 — 75 / 75 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
+Last full run: **2026-12-09 — 85 / 85 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
 
 How to read this: **Input** is what the owner, another customer, the admin
 or the Python job does. **Expected** is what must happen. **Via**: UI =
@@ -131,6 +131,18 @@ test files — it proves the plumbing, not the quality of a real model.
 | 10.4 | Overview card | Gemini picked, no Gemini key | Warning "no Gemini key" + "Add Gemini key" button | UI |
 | 10.5 | No key for the chosen provider | Upload a file | Not read (no AI call), message names Gemini | API + DB + Log |
 | 10.6 | Switch to Claude | Pick Claude, Read again | Read with the owner's Claude key | API + DB + Log |
+
+## 11. Per-document reminders & Custom plan
+
+| # | Case | Input | Expected | Via |
+|---|---|---|---|---|
+| 11.1 | Basic | Edit an active document | "Reminders for this document" shows the tracker's days, locked, "On Pro" note | UI |
+| 11.2 | Pro: own days | Untick 90 days, save | Document saves its own days (no 90); the row shows them with "own" | UI + DB |
+| 11.3 | Back to default | "Use the default again", save | Own days removed | UI + DB |
+| 11.4 | Typed in on Pro | `POST :sid/items {reminderOffsets:[45,10,0]}` | Saved with those days | API |
+| 11.5 | Custom card | /automations/document-expiry-tracker | Lists Everything in Pro, Up to 10,000 documents…; no SLA/team/integrations | UI |
+| 11.6 | Quote form | Request a quote → name, email, message | Email to the team, Reply-To = requester; admins notified | UI + Log + DB |
+| 11.7 | Abuse | Bad email; hidden field filled | 400; bot gets "ok" but nothing is sent | API + Log |
 
 ## Unit tests (no browser)
 - `tracker-rules.spec.ts` (15): real calendar dates only, time zones, cancel-by = renewal − notice, reminder stages (one per stage, no backlog, new date = new schedule, contracts, weekly overdue), field validation/whitelist, reminder-day rules, Pro-only settings, plan limits, CSV formula guard.

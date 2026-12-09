@@ -355,6 +355,10 @@ export class DocumentTrackerService implements OnModuleInit {
     this.assertLive(row);
     const fields = this.withPlanRules(row, cleanItemFields(body));
     if (!fields.title) throw new BadRequestException('Give the document a name');
+    if (Array.isArray(body?.reminderOffsets) && body.reminderOffsets.length) {
+      if (!isProOrAbove(row.plan?.tier)) throw new BadRequestException('A schedule per document is part of the Pro plan');
+      fields.reminderOffsets = cleanOffsets(body.reminderOffsets);
+    }
     await this.assertRoom(row, { documents: 1, imports: 0, bytes: 0 });
     const item = await this.itemModel.create({
       ...fields, userId: row.userId, userserviceId: row._id, status: TrackedItemStatus.ACTIVE, source: 'manual',

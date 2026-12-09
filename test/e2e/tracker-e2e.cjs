@@ -70,7 +70,7 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     pricing: { monthly: 29, annual: 23, features: ['100 documents'], tiers: [
       { key: 'basic', monthly: 29, annual: 23, features: ['100 documents'] },
       { key: 'pro', monthly: 59, annual: 47, features: ['1,000 documents'] },
-    ] },
+    ], hasCustomPlan: true },
   });
   if (created.status !== 201) console.log('could not create the tracker service', created.status, JSON.stringify(created.data));
   const svcId = mongo('db.services.findOne({slug:"document-expiry-tracker"})._id.toString()');
@@ -309,12 +309,12 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     await page.screenshot({ path: path.join(SHOTS, 'tracker-my-services-card.png') });
     await page.goto(`${FE}/dashboard/modules/${id}`, { waitUntil: 'networkidle' });
     await page.getByTestId('tab-reminders').click();
+    const before = calls().filter((c) => c.kind === 'email').length; // the real 15-minute check may send before the manual trigger
     await api(ownerTok, 'PATCH', T('/settings'), { reminderHour: 0, reminderMinute: 0 });
 
     const wrong = await api(adminTok, 'POST', '/userservices/cron/trigger', { secret: 'nope', job: 'tracker-reminders' });
     const notAdmin = await api(ownerTok, 'POST', '/userservices/cron/trigger', { secret: CRON_SECRET, job: 'tracker-reminders' });
     ok('manual trigger needs admin + CRON_SECRET', wrong.status === 401 && notAdmin.status === 403, `${wrong.status},${notAdmin.status}`);
-    const before = calls().filter((c) => c.kind === 'email').length;
     const r1 = await api(adminTok, 'POST', '/userservices/cron/trigger', { secret: CRON_SECRET, job: 'tracker-reminders' });
     const mails = calls().filter((c) => c.kind === 'email').slice(before);
     const toOwner = mails.filter((m) => JSON.stringify(m.to).includes(OWNER.email));
@@ -402,6 +402,79 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     const last = calls().filter((c) => c.kind === 'ai').slice(-1)[0];
     ok('switched to Claude → Read again uses the Claude key', again.status === 201 && read.extractionStatus === 'done' && read.expiryDate === iso(80) && last?.provider === 'anthropic' && last?.key === CLAUDE_KEY, `${read.extractionStatus} ${last?.provider}`);
     await api(ownerTok, 'PATCH', `/userservices/${id}`, { aiProvider: 'auto' });
+  }, page);
+
+  section = 'Per-document reminders';
+  await step('own reminder days per document (Pro) and the default (Basic)', async () => {
+    const lic = items('{status:"active", expiryDate:{$gt:""}, title:{$not:/HYPERLINK/}}')[0];
+    const openEdit = async () => {
+      await page.goto(`${FE}/dashboard/modules/${id}`, { waitUntil: 'networkidle' });
+      await page.getByTestId('tab-documents').click();
+      const row = page.getByTestId('tracker-row').filter({ hasText: lic.title });
+      await row.getByTestId('tracker-actions').click();
+      await page.getByRole('menuitem', { name: 'Edit' }).click();
+      // The reminder-days dropdown is a dialog too: pick the document dialog.
+      return page.getByRole('dialog').filter({ has: page.getByTestId('tracker-doc-reminders') });
+    };
+    // Basic: shown, locked, says it's a Pro feature.
+    let dlg = await openEdit();
+    const basicText = await dlg.getByTestId('tracker-doc-reminders').innerText();
+    ok('Basic: the document dialog shows its reminder days, locked, with a Pro note', /On Pro/.test(basicText) && await dlg.getByTestId('tracker-doc-offsets').getByRole('button').first().isDisabled(), basicText.replace(/\s+/g, ' '));
+    await page.keyboard.press('Escape');
+
+    // Pro: untick one day → this document gets its own days.
+    mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"pro"}})`);
+    dlg = await openEdit();
+    await dlg.getByTestId('tracker-doc-offsets').getByRole('button').first().click();
+    await page.getByRole('option', { name: '90 days', exact: true }).click();
+    await page.keyboard.press('Escape');
+    ok('Pro: changing the days marks them as this document\'s own', /Own days for this document/.test(await dlg.getByTestId('tracker-doc-reminders').innerText()));
+    await dlg.getByTestId('tracker-save').click();
+    await dlg.waitFor({ state: 'hidden' });
+    await sleep(500);
+    const own = items(`{_id:ObjectId("${lic._id}")}`)[0].reminderOffsets || [];
+    ok('…saved on the document, without 90 days', own.length > 0 && !own.includes(90) && own.includes(30), JSON.stringify(own));
+    const rowText = await page.getByTestId('tracker-row').filter({ hasText: lic.title }).getByTestId('tracker-row-reminders').innerText();
+    ok('…and the list row shows its own reminder days', /own/.test(rowText) && !/\b90\b/.test(rowText), rowText.replace(/\s+/g, ' '));
+    await page.screenshot({ path: path.join(SHOTS, 'tracker-row-own-reminders.png') });
+
+    dlg = await openEdit();
+    await dlg.getByTestId('tracker-doc-offsets-reset').click();
+    await dlg.getByTestId('tracker-save').click();
+    await dlg.waitFor({ state: 'hidden' });
+    await sleep(500);
+    ok('"Use the default again" removes the document\'s own days', !(items(`{_id:ObjectId("${lic._id}")}`)[0].reminderOffsets || []).length);
+
+    const typed = await api(ownerTok, 'POST', T('/items'), { title: 'Visa — Priya', expiryDate: iso(200), reminderOffsets: [45, 10, 0] });
+    const typedItem = typed.data?.data || typed.data;
+    ok('Pro: a document typed in by hand can have its own days', typed.status === 201 && JSON.stringify(typedItem?.reminderOffsets) === '[45,10,0]', JSON.stringify(typedItem?.reminderOffsets));
+    if (typedItem?._id) await api(ownerTok, 'DELETE', T(`/items/${typedItem._id}`));
+    mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"basic"}})`);
+  }, page);
+
+  section = 'Custom plan';
+  await step('Custom card promises only real things; Request a quote reaches the team', async () => {
+    await page.goto(`${FE}/automations/document-expiry-tracker`, { waitUntil: 'networkidle' });
+    const card = page.getByTestId('custom-plan-card');
+    await card.scrollIntoViewIfNeeded();
+    const cardText = await card.innerText();
+    ok('Custom card lists real things only (no SLA / team management / integrations)', /Up to 10,000 documents/.test(cardText) && /Everything in Pro/.test(cardText) && !/SLA|Team management|integrations|Dedicated/i.test(cardText), cardText.replace(/\s+/g, ' '));
+    await card.getByTestId('custom-plan-request').click();
+    const qd = page.getByRole('dialog');
+    await qd.getByTestId('quote-name').fill('Sara Khan');
+    await qd.getByTestId('quote-email').fill('sara@acme-hr.test');
+    await qd.getByTestId('quote-message').fill('We track about 4,000 employee documents across 3 countries.');
+    const before = calls().filter((c) => c.kind === 'email').length;
+    await qd.getByTestId('quote-submit').click();
+    await qd.getByTestId('quote-sent').waitFor({ timeout: 10000 });
+    const mail = calls().filter((c) => c.kind === 'email').slice(before).find((m) => /Custom plan request/.test(m.subject));
+    ok('quote request emails the team with Reply-To set to the requester', !!mail && JSON.stringify(mail.reply_to || '').includes('sara@acme-hr.test') && /Document Expiry/.test(mail.subject), JSON.stringify(mail && { to: mail.to, reply_to: mail.reply_to, subject: mail.subject }));
+    const note = JSON.parse(mongo('JSON.stringify(db.notifications.find({"metadata.kind":"quote_request"}).toArray())'));
+    ok('…and notifies the admins in the dashboard', note.length >= 1 && /Sara Khan/.test(note[0].message), note.length);
+    await sleep(10500); // the form allows 2 requests per 10 s
+    const bad = await api(null, 'POST', '/contact/quote', { name: 'X', email: 'not-an-email', message: 'Hello there, need a quote' });
+    const bot = await api(null, 'POST', '/contact/quote', { name: 'Bot', email: 'b@b.test', message: 'spam spam spam', website: 'http://spam.test' });
+    ok('bad email refused; a bot filling the hidden field gets "ok" but nothing is sent', bad.status === 400 && bot.status === 201 && !calls().some((c) => c.kind === 'email' && /Bot/.test(JSON.stringify(c))), `${bad.status},${bot.status}`);
   }, page);
 
   section = 'Mobile';

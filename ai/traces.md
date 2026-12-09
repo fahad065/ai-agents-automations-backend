@@ -11,6 +11,14 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-09 — Custom plan quote form, honest Custom promises, per-document reminders on add
+- New `contact` module: `POST /contact/quote` (public, throttled, honeypot) emails the team (Reply-To requester) and notifies admins. Replaces the Custom card's mailto link on every service.
+- `POST /document-tracker/:sid/items` (typed in) accepts `reminderOffsets` on Pro, like PATCH already did.
+- Promise audit (all brochures): tracker Custom limits said "More than 1,000 / As agreed" but the code enforces 10,000 / 50,000 / 200 GB / 25 MB — brochure now states those; "several companies on one account" → "in one tracker" (one tracker per account); four chatbot brochures listed Custom integrations as "Included" → "Built for you" (project work, quoted). Remaining owner commitments: Priority support (Pro/Custom), dedicated onboarding, integrations built for Custom customers.
+- Tracker e2e: per-document days (Basic locked, Pro own days, reset, typed-in) and the Custom card + quote form.
+
+---
+
 ## 2026-12-08 — Tracker: a later change re-opens an empty reminder day
 - Owner set 9:15 PM, then 9:30 PM, and got no email. Cause: the day is claimed at the first check at/after the send time even when nothing is due, so a new send time, new reminder days or a document added later that day waited until tomorrow. (Also: only confirmed documents whose days left have reached a picked reminder day produce an email.)
 - Now an empty check sets `lastDigestEmpty`; `reopenToday()` (settings change, document added/confirmed/edited/renewed/restored, import) clears the claim so the next 15-minute check looks again. Repeats stay impossible: each document keeps the stages it was sent. E2e case 7.6b.

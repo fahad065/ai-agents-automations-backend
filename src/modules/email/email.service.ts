@@ -487,6 +487,23 @@ export class EmailService {
     await this.send(this.adminEmail, `[LogicMate Admin] ${subject}`, html);
   }
 
+  // Custom plan "Request a quote" (public form). Every value is visitor-typed.
+  async sendQuoteRequestEmail(r: {
+    name: string; email: string; company: string; phone: string; teamSize: string; volume: string;
+    message: string; serviceName: string; serviceSlug: string; serviceType: string;
+  }): Promise<void> {
+    const row = (k: string, v: string) => (v ? `<tr><td style="color:#a3a3a3;padding:4px 12px 4px 0;vertical-align:top;">${k}</td><td style="color:#e5e5e5;padding:4px 0;">${escapeHtml(v)}</td></tr>` : '');
+    const html = this.adminNotificationCard('💼', `Custom plan request — ${escapeHtml(r.serviceName)}`, '#a78bfa',
+      `<table style="font-size:14px;line-height:1.5;border-collapse:collapse;">
+        ${row('Service', `${r.serviceName}${r.serviceType ? ` (${r.serviceType})` : ''}`)}
+        ${row('Name', r.name)}${row('Email', r.email)}${row('Company', r.company)}${row('Phone', r.phone)}
+        ${row('Team size', r.teamSize)}${row('Volume', r.volume)}
+      </table>
+      <p style="color:#d4d4d4;font-size:14px;line-height:1.6;margin:14px 0 0;white-space:pre-wrap;">${escapeHtml(r.message)}</p>
+      <p style="color:#a3a3a3;font-size:12px;margin:14px 0 0;">Reply to this email to answer them directly.</p>`);
+    await this.send(this.adminEmail, `[LogicMate] Custom plan request: ${r.serviceName}`, html, undefined, undefined, r.email);
+  }
+
   async sendVerificationEmail(user: { name: string; email: string }, token: string): Promise<void> {
     const verifyUrl = `${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/verify-email?token=${token}`;
     const html = this.base(`

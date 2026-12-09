@@ -26,7 +26,7 @@ const PROVIDER_NAMES: Record<string, string> = { openai: 'OpenAI', anthropic: 'C
 // type 'agent' | 'automation' (replaced `usermodules` on 2026-11-17; there
 // was no customer data to move). Chatbots live in the same collection but
 // are handled by ChatbotsService.
-const SERVICE_POPULATE = 'name slug display pipeline pricing content.capabilities';
+const SERVICE_POPULATE = 'name slug display pipeline pricing content.capabilities content.tagline';
 const RUNNABLE = [UserServiceStatus.TRIAL, UserServiceStatus.ACTIVE];
 
 @Injectable()

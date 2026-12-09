@@ -47,6 +47,7 @@ export function toPipelineView(row: any) {
           color: svc.display?.color,
           pipelineType: svc.pipeline?.pipelineType,
           capabilities: svc.content?.capabilities || [],
+          tagline: svc.content?.tagline || '',
           platforms: svc.display?.platforms || [],
           pricing: svc.pricing,
         }

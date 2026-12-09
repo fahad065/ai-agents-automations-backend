@@ -2,7 +2,7 @@
 
 Service: `document-expiry-tracker` (automation, Pipeline Type `document_tracker`) · Tiers: **Basic** $29 / **Pro** $59 (Custom = contact us)
 Automated by: `test/e2e/tracker-e2e.cjs` (see `test/e2e/README.md`) + unit tests `src/modules/document-tracker/tracker-rules.spec.ts`, `src/modules/uploads/*.spec.ts`, Python `tests/test_document_read.py`
-Last full run: **2026-12-09 — 85 / 85 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
+Last full run: **2026-12-09 — 100 / 100 passed** (fresh database, backend in production mode, real Python job service, fake AI provider)
 
 How to read this: **Input** is what the owner, another customer, the admin
 or the Python job does. **Expected** is what must happen. **Via**: UI =
@@ -140,9 +140,25 @@ test files — it proves the plumbing, not the quality of a real model.
 | 11.2 | Pro: own days | Untick 90 days, save | Document saves its own days (no 90); the row shows them with "own" | UI + DB |
 | 11.3 | Back to default | "Use the default again", save | Own days removed | UI + DB |
 | 11.4 | Typed in on Pro | `POST :sid/items {reminderOffsets:[45,10,0]}` | Saved with those days | API |
-| 11.5 | Custom card | /automations/document-expiry-tracker | Lists Everything in Pro, Up to 10,000 documents…; no SLA/team/integrations | UI |
+| 11.5 | Custom card | /automations/document-expiry-tracker | Lists Everything in Pro, "10,000 documents and 200 GB — or more, agreed with you"; no SLA/team/integrations | UI |
 | 11.6 | Quote form | Request a quote → name, email, message | Email to the team, Reply-To = requester; admins notified | UI + Log + DB |
 | 11.7 | Abuse | Bad email; hidden field filled | 400; bot gets "ok" but nothing is sent | API + Log |
+
+## 12. Custom limits per customer (admin)
+
+| # | Case | Input | Expected | Via |
+|---|---|---|---|---|
+| 12.1 | Not admin | Owner `PATCH :sid/limits` | 403 | API |
+| 12.2 | Not Custom | Admin `PATCH :sid/limits` on Basic | 400 "Set this tracker's plan to Custom first" | API |
+| 12.3 | Standard Custom | Plan → Custom, no own limits | 10,000 / 50,000 / 200 GB | API |
+| 12.4 | Bad input | documents 0 | 400 | API |
+| 12.5 | Set own limits | Admin sets documents = used + 2, 60,000 a month, 250 GB | Saved; summary shows them; activity log "Admin set Custom limits…" | API + DB |
+| 12.6 | 80% warning | Add a document (≥ 80% of the limit) | One email to the owner, one alert to the team (Custom only), one dashboard notice | API + Log + DB |
+| 12.7 | Once only | Add another | No second warning for the same limit | Log |
+| 12.8 | At the limit | Add one more | 400 "…contact us at hello@logicmate.io to raise your limit"; reminders untouched | API |
+| 12.9 | Admin card | Admin → service page → Billing | "Custom plan limits" card with current values and usage; raise → customer can add again | UI |
+| 12.10 | Reset | "Back to the standard Custom limits" → confirm | 10,000 / 50,000 / 200 GB again | UI + API |
+| 12.11 | Customer view | Owner → Billing tab | No admin card | UI |
 
 ## Unit tests (no browser)
 - `tracker-rules.spec.ts` (15): real calendar dates only, time zones, cancel-by = renewal − notice, reminder stages (one per stage, no backlog, new date = new schedule, contracts, weekly overdue), field validation/whitelist, reminder-day rules, Pro-only settings, plan limits, CSV formula guard.

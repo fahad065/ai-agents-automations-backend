@@ -11,6 +11,12 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-09 — Custom plan: per-customer tracker limits + 80% warning
+- Owner decision: Custom starts at 10,000 tracked / 50,000 added a month / 200 GB; when a customer needs more, the admin agrees a higher limit and price, raises the monthly fee in the pricing editor (applies from the next invoice) and sets the new limits. No automatic overage billing (no card payments yet).
+- Backend: `limitsFor(tier, customLimits)` + `cleanCustomLimits` + `limitWarnings` in `tracker-rules.ts`; `DocumentTrackerService.limitsOf()`, `setCustomLimits()` (`PATCH /document-tracker/:sid/limits`, admin + Custom only, activity-logged), `warnIfNearLimit()` after add/upload/import (owner email `sendTrackerLimitWarning` + notification `metadata.kind tracker_limit`; Custom also `sendAdminAlert`); at the limit Custom customers read "contact us at hello@logicmate.io to raise your limit".
+- Frontend: `TrackerCustomLimitsCard` (admin only, Billing tab of a tracker); Custom card bullet "10,000 documents and 200 GB — or more, agreed with you".
+- Brochure tracker Custom line updated the same way. Tracker e2e 100/100 (new section "Custom limits", 12 checks).
+
 ## 2026-12-09 — Custom plan quote form, honest Custom promises, per-document reminders on add
 - New `contact` module: `POST /contact/quote` (public, throttled, honeypot) emails the team (Reply-To requester) and notifies admins. Replaces the Custom card's mailto link on every service.
 - `POST /document-tracker/:sid/items` (typed in) accepts `reminderOffsets` on Pro, like PATCH already did.

@@ -17,9 +17,12 @@ import { PipelineRunsService } from '../pipeline-runs/pipeline-runs.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { ActivityAction, ActorRole } from '../activity-logs/schemas/activity-log.schema';
 import type { UploadsService } from '../uploads/uploads.service';
+import { EmailService } from '../email/email.service';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationPriority, NotificationType } from '../notifications/schemas/notification.schema';
 import {
   READ_JOB_TYPE, TRACKER_PIPELINE_TYPE, TrackerSettings, addDays, cancelByDate, cleanDate, cleanItemFields,
-  cleanOffsets, cleanSettingsPatch, daysBetween, displayState, isProOrAbove, limitsFor, localNow, readSettings, toCsv,
+  cleanCustomLimits, cleanOffsets, cleanSettingsPatch, daysBetween, displayState, isProOrAbove, limitWarnings, limitsFor, localNow, readSettings, toCsv,
 } from './tracker-rules';
 
 export interface Caller { userId: string; isAdmin: boolean }
@@ -48,6 +51,9 @@ export class DocumentTrackerService implements OnModuleInit {
     private activity: ActivityLogsService,
     private config: ConfigService,
     private moduleRef: ModuleRef,
+    private email: EmailService,
+    private notifications: NotificationsService,
+    @InjectModel('User') private userModel: Model<any>,
   ) {}
 
   onModuleInit() {
@@ -115,6 +121,11 @@ export class DocumentTrackerService implements OnModuleInit {
 
   // ── Limits ──────────────────────────────────────────────────────────────
 
+  // The plan's limits, or this Custom customer's own (set by an admin).
+  limitsOf(row: any) {
+    return limitsFor(row?.plan?.tier, row?.config?.tracker?.customLimits);
+  }
+
   async usage(row: PipelineUserServiceDocument) {
     const [documents, storage] = await Promise.all([
       this.itemModel.countDocuments({ userserviceId: row._id, status: { $in: COUNTED } }),
@@ -127,9 +138,11 @@ export class DocumentTrackerService implements OnModuleInit {
 
   // Throws the plain-language reason if adding would pass a plan limit.
   async assertRoom(row: PipelineUserServiceDocument, add: { documents: number; imports: number; bytes: number }) {
-    const limits = limitsFor(row.plan?.tier);
+    const limits = this.limitsOf(row);
     const u = await this.usage(row);
-    const upgrade = isProOrAbove(row.plan?.tier) ? 'contact us about the Custom plan' : 'archive old documents or upgrade to Pro';
+    const upgrade = row.plan?.tier === 'custom'
+      ? 'contact us at hello@logicmate.io to raise your limit'
+      : isProOrAbove(row.plan?.tier) ? 'contact us about the Custom plan' : 'archive old documents or upgrade to Pro';
     if (u.documents + add.documents > limits.documents) {
       throw new BadRequestException(`Your plan tracks up to ${limits.documents} documents at a time (you have ${u.documents}). To add more, ${upgrade}.`);
     }
@@ -144,7 +157,7 @@ export class DocumentTrackerService implements OnModuleInit {
   // Reserves monthly imports atomically (two tabs can't both use the last slot).
   private async reserveImports(row: PipelineUserServiceDocument, n: number) {
     if (n <= 0) return;
-    const limit = limitsFor(row.plan?.tier).importsPerMonth;
+    const limit = this.limitsOf(row).importsPerMonth;
     const month = new Date().toISOString().slice(0, 7);
     // Two tries: if a parallel upload starts the month's counter between our
     // two updates, the second try increments the counter it just created.
@@ -241,7 +254,8 @@ export class DocumentTrackerService implements OnModuleInit {
     ]);
     return {
       tier: row.plan?.tier || 'basic',
-      limits: limitsFor(row.plan?.tier),
+      limits: this.limitsOf(row),
+      customLimits: row.plan?.tier === 'custom' ? (row.config as any)?.tracker?.customLimits || null : null,
       usage,
       counts: { needsReview, expired, expiring, archived },
       settings: this.settingsOf(row),
@@ -317,6 +331,74 @@ export class DocumentTrackerService implements OnModuleInit {
     };
   }
 
+  // At 80% of a limit: one email to the owner (and, on Custom, to the team)
+  // plus a dashboard notice. Claimed atomically per limit value, so raising
+  // a limit allows a new warning later; the monthly one is per month.
+  async warnIfNearLimit(row: PipelineUserServiceDocument) {
+    try {
+      const month = new Date().toISOString().slice(0, 7);
+      const fresh = await this.serviceModel.findById(row._id).lean();
+      if (!fresh) return;
+      const limits = this.limitsOf(fresh);
+      const due = limitWarnings(limits, await this.usage(fresh as any), month);
+      for (const w of due) {
+        const claimed = await this.serviceModel.updateOne(
+          { _id: row._id, 'config.tracker.limitWarnings': { $ne: w.key } },
+          { $push: { 'config.tracker.limitWarnings': { $each: [w.key], $slice: -20 } } },
+        );
+        if (!claimed.modifiedCount) continue;
+        const owner: any = await this.userModel.findById(fresh.userId).select('name email').lean();
+        const tier = fresh.plan?.tier || 'basic';
+        const label = w.kind === 'documents' ? 'documents tracked' : w.kind === 'imports' ? 'documents added this month' : 'file storage';
+        const fmt = (n: number) => (w.kind === 'storage' ? `${(n / 1024 ** 3).toFixed(1)} GB` : n.toLocaleString('en-US'));
+        const next = tier === 'custom' ? 'Reply to this email and we\'ll agree a higher limit with you.'
+          : tier === 'pro' ? 'To go higher, ask us about the Custom plan.' : 'To go higher, move to the Pro plan on the Billing tab.';
+        const data = {
+          trackerName: fresh.name || 'Document tracker', label, used: fmt(w.used), max: fmt(w.max), percent: Math.min(100, Math.floor((w.used / w.max) * 100)),
+          next, monthly: w.kind === 'imports',
+          link: `${process.env.FRONTEND_URL || 'https://www.logicmate.io'}/dashboard/modules/${String(row._id)}`,
+        };
+        if (owner?.email) await this.email.sendTrackerLimitWarning({ name: owner.name || '', email: owner.email }, data);
+        await this.notifications.create({
+          userId: String(fresh.userId), type: NotificationType.SYSTEM_ALERT, priority: NotificationPriority.HIGH,
+          title: `${data.percent}% of your ${label} limit used`,
+          message: `"${data.trackerName}": ${data.used} of ${data.max}. ${next}`,
+          actionUrl: `/dashboard/modules/${String(row._id)}`, metadata: { kind: 'tracker_limit', limit: w.kind },
+        }).catch(() => undefined);
+        if (tier === 'custom') {
+          await this.email.sendAdminAlert(`Custom tracker at ${data.percent}% of a limit`,
+            `${owner?.name || 'A customer'} (${owner?.email || String(fresh.userId)}) — "${data.trackerName}": ${data.used} of ${data.max} ${label}. Agree a higher limit and price, then set it on the tracker's Billing tab.`)
+            .catch(() => undefined);
+        }
+      }
+    } catch (err: any) {
+      this.logger.warn(`Limit warning failed: ${err?.message || err}`);
+      Sentry.captureException(err, { tags: { tenantUserId: String(row.userId), userserviceId: String(row._id) } });
+    }
+  }
+
+  // Admin only, Custom plan only: this customer's own limits (or back to
+  // the standard Custom limits with {reset:true}). Activity-logged.
+  async setCustomLimits(serviceId: string, caller: Caller, body: any) {
+    if (!caller.isAdmin) throw new ForbiddenException('Only an admin can change plan limits');
+    const row = await this.tracker(serviceId, caller);
+    if (row.plan?.tier !== 'custom') throw new BadRequestException('Set this tracker\'s plan to Custom first (pricing editor above)');
+    let description: string;
+    if (body?.reset === true) {
+      await this.serviceModel.updateOne({ _id: row._id }, { $unset: { 'config.tracker.customLimits': 1 } });
+      description = 'Admin reset the tracker to the standard Custom limits';
+    } else {
+      const limits = cleanCustomLimits(body);
+      await this.serviceModel.updateOne({ _id: row._id }, { $set: { 'config.tracker.customLimits': limits } });
+      description = `Admin set Custom limits: ${limits.documents.toLocaleString('en-US')} documents tracked, ${limits.importsPerMonth.toLocaleString('en-US')} added a month, ${limits.storageGB.toLocaleString('en-US')} GB`;
+    }
+    await this.activity.record({
+      userId: String(row.userId), actorId: caller.userId, actorRole: ActorRole.ADMIN,
+      action: ActivityAction.UPDATE, entityType: 'userservice', entityId: String(row._id), description,
+    }).catch(() => undefined);
+    return this.summary(serviceId, caller);
+  }
+
   // ── Adding documents ────────────────────────────────────────────────────
 
   private defaultTitle(fileName: string) {
@@ -345,6 +427,7 @@ export class DocumentTrackerService implements OnModuleInit {
     }
     await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.CREATE, `Admin added "${item.title}" to the tracker`, String(item._id));
+    await this.warnIfNearLimit(row);
     await this.startRead(row, item);
     return this.view(item, this.today(row));
   }
@@ -366,6 +449,7 @@ export class DocumentTrackerService implements OnModuleInit {
     await this.flagDuplicate(row, item);
     await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.CREATE, `Admin added "${item.title}" to the tracker`, String(item._id));
+    await this.warnIfNearLimit(row);
     return this.view(item, this.today(row));
   }
 
@@ -400,6 +484,7 @@ export class DocumentTrackerService implements OnModuleInit {
     }
     await this.reopenToday(row);
     await this.logAdmin(caller, row, ActivityAction.CREATE, `Admin imported ${docs.length} documents`);
+    await this.warnIfNearLimit(row);
     return { imported: docs.length };
   }
 

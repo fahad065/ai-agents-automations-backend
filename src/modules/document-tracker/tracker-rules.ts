@@ -19,8 +19,45 @@ export const TRACKER_LIMITS: Record<'basic' | 'pro' | 'custom', TrackerLimits> =
   pro: { documents: 1000, importsPerMonth: 5000, storageBytes: 20 * GB },
   custom: { documents: 10000, importsPerMonth: 50000, storageBytes: 200 * GB },
 };
-export function limitsFor(tier?: string): TrackerLimits {
-  return TRACKER_LIMITS[(tier as keyof typeof TRACKER_LIMITS)] || TRACKER_LIMITS.basic;
+// Custom customers can have their own limits, set by an admin on the
+// tracker's Billing tab (config.tracker.customLimits) — the price is agreed
+// with them. Unset, or not on Custom: the plan's standard limits.
+export interface CustomLimits { documents: number; importsPerMonth: number; storageGB: number }
+export const CUSTOM_LIMIT_MAX: CustomLimits = { documents: 1_000_000, importsPerMonth: 5_000_000, storageGB: 10_000 };
+export function limitsFor(tier?: string, custom?: Partial<CustomLimits> | null): TrackerLimits {
+  const base = TRACKER_LIMITS[(tier as keyof typeof TRACKER_LIMITS)] || TRACKER_LIMITS.basic;
+  if (tier !== 'custom' || !custom) return base;
+  const ok = (v: any) => Number.isInteger(v) && v > 0;
+  return {
+    documents: ok(custom.documents) ? custom.documents! : base.documents,
+    importsPerMonth: ok(custom.importsPerMonth) ? custom.importsPerMonth! : base.importsPerMonth,
+    storageBytes: ok(custom.storageGB) ? custom.storageGB! * GB : base.storageBytes,
+  };
+}
+export function cleanCustomLimits(body: any): CustomLimits {
+  const out: any = {};
+  const names: Record<keyof CustomLimits, string> = { documents: 'Documents tracked', importsPerMonth: 'Documents added a month', storageGB: 'Storage (GB)' };
+  for (const k of Object.keys(names) as (keyof CustomLimits)[]) {
+    const v = Number(body?.[k]);
+    if (!Number.isInteger(v) || v < 1 || v > CUSTOM_LIMIT_MAX[k]) {
+      throw new BadRequestException(`${names[k]} must be a whole number from 1 to ${CUSTOM_LIMIT_MAX[k].toLocaleString('en-US')}`);
+    }
+    out[k] = v;
+  }
+  return out;
+}
+
+// Limits at or past 80% (one warning email per limit value; imports per month).
+export type LimitKind = 'documents' | 'imports' | 'storage';
+export function limitWarnings(
+  limits: TrackerLimits, usage: { documents: number; importsThisMonth: number; storageBytes: number }, month: string,
+): { kind: LimitKind; used: number; max: number; key: string }[] {
+  const rows: { kind: LimitKind; used: number; max: number; key: string }[] = [
+    { kind: 'documents', used: usage.documents, max: limits.documents, key: `documents:${limits.documents}` },
+    { kind: 'imports', used: usage.importsThisMonth, max: limits.importsPerMonth, key: `imports:${limits.importsPerMonth}:${month}` },
+    { kind: 'storage', used: usage.storageBytes, max: limits.storageBytes, key: `storage:${limits.storageBytes}` },
+  ];
+  return rows.filter((r) => r.max > 0 && r.used >= r.max * 0.8);
 }
 export const isProOrAbove = (tier?: string) => tier === 'pro' || tier === 'custom';
 

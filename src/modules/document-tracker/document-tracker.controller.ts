@@ -111,4 +111,11 @@ export class DocumentTrackerController {
   settings(@Req() req: any, @Param('sid') sid: string, @Body() body: any) {
     return this.tracker.updateSettings(sid, who(req), body);
   }
+
+  // Admin only, Custom plan: this customer's own limits ({documents,
+  // importsPerMonth, storageGB} or {reset:true}).
+  @Patch(':sid/limits')
+  limits(@Req() req: any, @Param('sid') sid: string, @Body() body: any) {
+    return this.tracker.setCustomLimits(sid, who(req), body);
+  }
 }

@@ -988,6 +988,23 @@ export class EmailService {
     await this.send(to.email, subject, html);
   }
 
+  // A tracker reached 80% of a plan limit (one email per limit value).
+  async sendTrackerLimitWarning(
+    to: { name: string; email: string },
+    d: { trackerName: string; label: string; used: string; max: string; percent: number; next: string; monthly: boolean; link: string },
+  ): Promise<void> {
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <div style="font-size:40px;margin-bottom:10px;text-align:center;">📈</div>
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 6px;text-align:center;">You've used ${d.percent}% of your ${escapeHtml(d.label)}</h1>
+        <p style="color:#a3a3a3;font-size:14px;line-height:1.6;margin:18px 0 0;">Hi ${escapeHtml(to.name || 'there')}, your tracker "${escapeHtml(d.trackerName)}" is at <strong style="color:#e5e5e5;">${escapeHtml(d.used)} of ${escapeHtml(d.max)}</strong>.</p>
+        <p style="color:#a3a3a3;font-size:14px;line-height:1.6;margin:12px 0 0;">${d.monthly ? 'This limit resets on the 1st of each month. ' : ''}When it's reached, new documents can't be added — every reminder for the documents you already track keeps going. ${escapeHtml(d.next)}</p>
+        <div style="text-align:center;margin-top:26px;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open the tracker →</a></div>
+      </div>
+    `);
+    await this.send(to.email, `📈 ${d.percent}% of your ${d.label} limit used — ${d.trackerName}`, html);
+  }
+
   async sendTrackerMonthlyReport(
     to: { name: string; email: string },
     data: { trackerName: string; month: string; tracked: number; needsReview: number; overdue: TrackerReminderLine[]; soon: TrackerReminderLine[]; link: string },

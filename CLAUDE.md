@@ -51,7 +51,7 @@ Only one thing: `ServicesService.onModuleInit()` seeds the service catalog (`see
 ## Modules (`src/modules/`)
 | Module | Purpose |
 |---|---|
-| `auth` | Register/login/refresh/logout, Google OAuth (with `redirect` round-trip via OAuth `state`), email verification, forgot/reset password |
+| `auth` | Register/login/refresh/logout, Google OAuth (with `redirect` round-trip via OAuth `state`), email verification, forgot/reset password. **Sessions (2026-12-09):** access token 15 min; refresh token 30 days with "Remember me" (`login {remember:true}`; signup, email-verify and Google default to remembered, Google carries the choice in `state` as `1|<redirect>`), else 12 h; payload `rem` keeps the choice on refresh, `jti` makes each one unique, `refreshTokens()` verifies the JWT (expiry) and compares a SHA-256 of the whole token (old bcrypt hashes accepted once — bcrypt only read 72 chars, so every token of a user matched) |
 | `users` | Profile, change password, deactivate; admin user management (grant free, extend trial) |
 | `admin` | Platform overview, revenue, user list, per-tenant usage, admin email sender |
 | `services` | The catalog of everything for sale (chatbots, agents, automations) |
@@ -70,6 +70,7 @@ Only one thing: `ServicesService.onModuleInit()` seeds the service catalog (`see
 | `storage` | Cloudflare R2 client (`StorageService`, global): signed upload/download URLs, stat, list, delete, server-side `putObject`/`getObject` |
 | `uploads` | **The one upload endpoint** `POST /uploads` — every upload names a *purpose* (`chatbot-knowledge`, `service-video`, `service-thumbnail`, `service-brochure`, `user-document`, `tracker-document`; `service-media` only for older admin pages); the purpose decides bucket, folder, types, size and who may upload. New upload features add a purpose in `uploads.service.ts` |
 | `feedback` | Testimonials/feedback |
+| `dashboard` | Read-only numbers for the Dashboard page: `GET /dashboard/my/summary|services|billing` (caller's own rows only) and `GET /dashboard/admin/summary|subscriptions|users|invoices` (admin). Lists take `search, type, status, from, to (YYYY-MM-DD, default this month), page, limit ≤50` |
 | `contact` | `POST /contact/quote` — the Custom plan "Request a quote" form (public, 2 per 10 s / 5 per hour per IP, hidden honeypot field). Nothing stored: emails `ADMIN_NOTIFY_EMAIL` with Reply-To = the requester and notifies every admin |
 | `email` | All email templates (Resend) |
 
@@ -114,6 +115,7 @@ uploads         POST / {purpose, contentType, size, name, …details} → signed
                 GET chatbots/:id/knowledge/media-usage (photo/PDF counts + plan limits)
 documents       POST / {documentType, key, name, userId?(admin)} after an upload · GET / · GET :id/file (5-min link) · DELETE :id
 feedback        GET public · POST / · GET / · PATCH :id/approve · DELETE :id
+dashboard       GET my/summary | my/services | my/billing · admin: GET admin/summary | admin/subscriptions | admin/users | admin/invoices
 contact         POST quote (public, rate-limited) — Custom plan quote request → team email + admin notifications
 document-tracker  (all scoped to :sid = the owner's tracker subscription; another customer gets 404; admin allowed + activity-logged)
                 GET :sid/summary | :sid/items (?state=needs_review|expiring|expired|active|archived|renewed|all, ?search, page ≤100) | :sid/items/:id | :sid/items/:id/file (5-min link) | :sid/export.csv

@@ -77,14 +77,16 @@ async function login(page, who) {
     ok('Self-test Agent listed in Browse Services', (await card.count()) === 1);
     await card.getByRole('button', { name: 'Start free trial' }).click();
     const dlg = page.getByRole('dialog');
-    await dlg.getByRole('button', { name: /Set Up Service/ }).click();
+    ok('same dialog as chatbots: a name + plan, no setup fields', (await dlg.getByTestId('trial-name').count()) === 1
+      && (await dlg.getByRole('radio').count()) >= 1 && !/Schedule|Run Time/.test(await dlg.innerText()));
     await page.screenshot({ path: path.join(SHOTS, 'agent-subscribe.png') });
-    await dlg.getByRole('button', { name: /Start Free Trial/ }).click();
-    await page.waitForURL(/\/dashboard\/modules/, { timeout: 15000 });
+    await dlg.getByTestId('trial-start').click();
+    await page.waitForURL(/\/dashboard\/modules\/[a-f0-9]{24}/, { timeout: 15000 });
+    ok('lands on the new service\'s own page', /\/dashboard\/modules\/[a-f0-9]{24}/.test(page.url()), page.url());
     const r = JSON.parse(mongo(`JSON.stringify(db.userservices.findOne({type:"agent"}))`));
     id = String(r._id);
     const svc = mongo('db.services.findOne({slug:"selftest-agent"})._id.toString()');
-    ok('stored in userservices as an agent linked to its catalog service', r.type === 'agent' && String(r.serviceId) === svc, `${r.type} ${r.serviceId}`);
+    ok('stored in userservices as an agent linked to its catalog service', r.type === 'agent' && String(r.serviceId) === svc && r.name === 'Self-test Agent', `${r.type} ${r.serviceId} ${r.name}`);
     ok('30-day trial, basic plan priced from the catalog', r.status === 'trial' && Math.round((new Date(r.trialEndDate) - Date.now()) / 864e5) === 30 && r.plan.tier === 'basic' && r.plan.monthlyFee > 0, `fee=${r.plan.monthlyFee}`);
     ok('pipeline settings in config', r.config.pipelineType === 'selftest' && r.config.paused === false && r.config.schedule.frequency, JSON.stringify(r.config).slice(0, 160));
     ok('no usermodules collection written', mongo('db.getCollectionNames().includes("usermodules") ? db.usermodules.countDocuments() : 0') === '0');
@@ -285,6 +287,112 @@ async function login(page, who) {
     ok('Manage → free forever from the page', row(id).isFreeForever === true && row(id).status === 'active');
     await ap.screenshot({ path: path.join(SHOTS, 'agent-customer-services.png') });
     await actx.close();
+  });
+
+  section = 'Dashboard';
+  await step('customer dashboard: cards, services table, billing table', async () => {
+    await page.goto(`${FE}/dashboard`, { waitUntil: 'networkidle' });
+    await page.getByTestId('stat-services').waitFor({ timeout: 15000 });
+    await page.waitForTimeout(800);
+    ok('no getting-started card once a service exists', (await page.getByTestId('getting-started').count()) === 0);
+    ok('My services card counts the agent', /\b1\b/.test(await page.getByTestId('stat-services').innerText()) && /1 agent/.test(await page.getByTestId('stat-services').innerText()));
+    ok('Monthly billing card shows the price', /USD 29/.test(await page.getByTestId('stat-fees').innerText()), (await page.getByTestId('stat-fees').innerText()).replace(/\s+/g, ' '));
+    const rows = page.getByTestId('my-service-row');
+    const agentRow = rows.filter({ hasText: 'Self-test Agent' });
+    ok('services table lists it', (await agentRow.count()) === 1);
+    await page.getByTestId('my-services-filter-search').fill('nothing-like-this');
+    await page.getByTestId('my-services-filter-search').press('Enter');
+    await page.waitForTimeout(1000);
+    ok('search runs on Enter', (await rows.count()) === 0 && /No services match/.test(await page.getByTestId('my-services').innerText()));
+    await page.getByTestId('my-services-filter-search').fill('');
+    await page.waitForTimeout(1000);
+    ok('billing table: monthly price per service', /USD \d+ \/ mo/.test(await page.getByTestId('my-billing-row').first().innerText()));
+    await page.screenshot({ path: path.join(SHOTS, 'dashboard-customer.png'), fullPage: true });
+    await agentRow.first().click();
+    await page.waitForURL(/\/dashboard\/modules\/[a-f0-9]{24}/, { timeout: 10000 });
+    ok('clicking a row opens the service', page.url().includes(id), page.url());
+    const other = await api((await api(null, 'POST', '/auth/login', { email: OTHER.email, password: OTHER.password })).data.accessToken, 'GET', '/dashboard/my/services');
+    ok('another customer never sees this service', other.status === 200 && other.data.total === 0);
+    const adm = await api(token, 'GET', '/dashboard/admin/summary');
+    ok('a customer cannot read admin numbers', adm.status === 403);
+  }, page);
+
+  await step('admin dashboard: cards and tables', async () => {
+    const actx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+    await actx.addInitScript(() => localStorage.setItem('lm_cookie_consent', JSON.stringify({ analytics: false, version: 1, decidedAt: 'x' })));
+    const ap = await actx.newPage();
+    await login(ap, ADMIN);
+    await ap.getByTestId('stat-users').waitFor({ timeout: 15000 });
+    await ap.waitForTimeout(1000);
+    ok('customers card (admins not counted)', /\b2\b/.test(await ap.getByTestId('stat-users').innerText()) && /active/.test(await ap.getByTestId('stat-users').innerText()), (await ap.getByTestId('stat-users').innerText()).replace(/\s+/g, ' '));
+    ok('catalog card counts services by type', /1 agent/.test(await ap.getByTestId('stat-catalog').innerText()));
+    ok('subscriptions table shows who has what', /Aisha Creator[\s\S]*Self-test Agent/.test(await ap.getByTestId('subscriptions').innerText()));
+    await ap.getByTestId('admin-subs-filter-search').fill('Aisha');
+    await ap.getByTestId('admin-subs-filter-search').press('Enter');
+    await ap.waitForTimeout(1000);
+    const subRows = await ap.getByTestId('admin-sub-row').allInnerTexts();
+    ok('subscriptions search by customer name', subRows.length >= 1 && subRows.every((t) => /Aisha Creator/.test(t)), String(subRows.length));
+    ok('newest customers table', /Other Customer/.test(await ap.getByTestId('new-users').innerText()) && !/Admin Tester/.test(await ap.getByTestId('new-users').innerText()));
+    ok('invoices table present', (await ap.getByTestId('invoices').count()) === 1);
+    await ap.screenshot({ path: path.join(SHOTS, 'dashboard-admin.png'), fullPage: true });
+    await actx.close();
+  });
+
+  section = 'Remember me';
+  await step('session length follows the checkbox', async () => {
+    const exp = (t) => JSON.parse(Buffer.from(t.split('.')[1], 'base64url').toString()).exp * 1000 - Date.now();
+    const short = await api(null, 'POST', '/auth/login', { email: OTHER.email, password: OTHER.password });
+    const long = await api(null, 'POST', '/auth/login', { email: OTHER.email, password: OTHER.password, remember: true });
+    ok('without Remember me: 12 hours', Math.abs(exp(short.data.refreshToken) - 12 * 3600e3) < 120e3);
+    ok('with Remember me: 30 days', Math.abs(exp(long.data.refreshToken) - 30 * 864e5) < 120e3);
+    const userId = long.data.user._id;
+    const ref = await api(null, 'POST', '/auth/refresh', { userId, refreshToken: long.data.refreshToken });
+    ok('refreshing keeps a remembered session remembered', [200, 201].includes(ref.status) && Math.abs(exp(ref.data.refreshToken) - 30 * 864e5) < 120e3);
+    const reuse = await api(null, 'POST', '/auth/refresh', { userId, refreshToken: long.data.refreshToken });
+    ok('an old refresh token stops working once used', reuse.status === 401);
+    const forged = await api(null, 'POST', '/auth/refresh', { userId, refreshToken: 'x.y.z' });
+    ok('a made-up token is refused', forged.status === 401);
+    const NEW = { name: 'New Signup', email: `new.${Date.now()}@agent.test`, password: 'Newbie@12345' };
+    const reg = await api(null, 'POST', '/auth/register', NEW);
+    const regRef = await api(null, 'POST', '/auth/refresh', { userId: reg.data.user._id, refreshToken: reg.data.refreshToken });
+    ok('a brand-new signup stays signed in after 15 minutes (refresh works)', [200, 201].includes(regRef.status), regRef.status);
+
+    // Browser: unticked → cookies end with the browser; ticked → kept 30 days.
+    const c1 = await browser.newContext();
+    const p1 = await c1.newPage();
+    await p1.goto(`${FE}/auth/login`, { waitUntil: 'networkidle' });
+    await p1.locator('input[type=email]').fill(OTHER.email);
+    await p1.locator('input[type=password]').fill(OTHER.password);
+    await p1.locator('form button[type=submit]').click();
+    await p1.waitForURL(/\/dashboard/, { timeout: 20000 });
+    const gate1 = (await c1.cookies()).find((c) => c.name === 'accessToken');
+    ok('unticked: sign-in cookie ends when the browser closes', !!gate1 && gate1.expires === -1, String(gate1 && gate1.expires));
+    // Simulate closing the browser: session cookies gone, localStorage kept.
+    const state = await c1.storageState();
+    await c1.close();
+    const c1b = await browser.newContext({ storageState: { cookies: state.cookies.filter((c) => c.expires !== -1), origins: state.origins } });
+    const p1b = await c1b.newPage();
+    await p1b.goto(`${FE}/dashboard`, { waitUntil: 'networkidle' });
+    ok('after the browser was closed: back to sign in', /\/auth\/login/.test(p1b.url()), p1b.url());
+    await c1b.close();
+    const c2 = await browser.newContext();
+    const p2 = await c2.newPage();
+    await p2.goto(`${FE}/auth/login`, { waitUntil: 'networkidle' });
+    await p2.locator('input[type=email]').fill(OTHER.email);
+    await p2.locator('input[type=password]').fill(OTHER.password);
+    await p2.getByLabel('Remember me').check();
+    await p2.locator('form button[type=submit]').click();
+    await p2.waitForURL(/\/dashboard/, { timeout: 20000 });
+    const gate2 = (await c2.cookies()).find((c) => c.name === 'accessToken');
+    ok('ticked: sign-in cookie kept for 30 days', !!gate2 && Math.abs(gate2.expires * 1000 - Date.now() - 30 * 864e5) < 300e3);
+    const state2 = await c2.storageState();
+    await c2.close();
+    const c2b = await browser.newContext({ storageState: { cookies: state2.cookies.filter((c) => c.expires !== -1), origins: state2.origins } });
+    const p2b = await c2b.newPage();
+    await p2b.goto(`${FE}/dashboard`, { waitUntil: 'networkidle' });
+    await p2b.waitForTimeout(1500);
+    ok('after the browser was closed: still signed in', /\/dashboard$/.test(p2b.url()) && (await p2b.getByTestId('stat-services').count()) === 1, p2b.url());
+    await c2b.close();
   });
 
   section = 'Remove';

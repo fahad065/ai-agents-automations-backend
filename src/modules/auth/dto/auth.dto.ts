@@ -5,6 +5,8 @@ import {
   MaxLength,
   IsNotEmpty,
   Matches,
+  IsOptional,
+  IsBoolean,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
 
@@ -39,6 +41,10 @@ export class LoginDto {
   @IsNotEmpty()
   @MaxLength(128)
   password: string;
+
+  @IsOptional()
+  @IsBoolean()
+  remember?: boolean;
 }
 
 export class RefreshTokenDto {

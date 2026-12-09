@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import {
   Injectable,
   ConflictException,
@@ -16,6 +17,9 @@ import { RegisterDto, LoginDto } from './dto/auth.dto';
 import { NotificationsService } from '../notifications/notifications.service';
 import { EmailService } from '../email/email.service';
 import * as crypto from 'crypto';
+
+export const SESSION_REMEMBERED = '30d';
+export const SESSION_DEFAULT = '12h';
 
 @Injectable()
 export class AuthService {
@@ -68,7 +72,8 @@ export class AuthService {
       user._id.toString(), user.name, user.email,
     ).catch(() => {});
    
-    const tokens = await this.generateTokens(user);
+    const tokens = await this.generateTokens(user, true);
+    await this.saveRefreshToken(user._id.toString(), tokens.refreshToken);
     return {
       user: this.sanitize(user),
       ...tokens,
@@ -93,7 +98,8 @@ export class AuthService {
     // Send welcome email after verification
     await this.emailService.sendWelcomeEmail({ name: user.name, email: user.email });
    
-    const tokens = await this.generateTokens(user);
+    const tokens = await this.generateTokens(user, true);
+    await this.saveRefreshToken(user._id.toString(), tokens.refreshToken);
     return {
       user: this.sanitize(user),
       ...tokens,
@@ -184,13 +190,13 @@ export class AuthService {
 
     if (user.status === UserStatus.INACTIVE) throw new UnauthorizedException('Account deactivated');
 
-    const tokens = await this.generateTokens(user);
+    const tokens = await this.generateTokens(user, !!dto.remember);
     await this.saveRefreshToken(user._id.toString(), tokens.refreshToken);
 
     return { user: this.sanitize(user), ...tokens };
   }
 
-  async googleLogin(googleUser: any) {
+  async googleLogin(googleUser: any, remember = true) {
     let user = await this.userModel.findOne({ email: googleUser.email });
 
     if (!user) {
@@ -216,7 +222,7 @@ export class AuthService {
       await user.save();
     }
 
-    const tokens = await this.generateTokens(user);
+    const tokens = await this.generateTokens(user, remember);
     await this.saveRefreshToken(user._id.toString(), tokens.refreshToken);
 
     return { user: this.sanitize(user), ...tokens };
@@ -228,10 +234,28 @@ export class AuthService {
       throw new UnauthorizedException('Access denied');
     }
 
-    const tokenMatch = await bcrypt.compare(refreshToken, user.auth.refreshToken);
+    // The refresh token must be ours, unexpired and for this user — the
+    // stored hash alone never expired, so a copied token used to work forever.
+    let payload: any;
+    try {
+      payload = await this.jwtService.verifyAsync(refreshToken, { secret: this.config.get('JWT_REFRESH_SECRET') });
+    } catch {
+      throw new UnauthorizedException('Session expired — please sign in again');
+    }
+    if (payload?.sub !== String(user._id)) throw new UnauthorizedException('Invalid refresh token');
+
+    // Stored as SHA-256 of the whole token. (bcrypt only reads the first 72
+    // characters, and every refresh token of a user starts the same way, so
+    // an old token used to match a newer hash. Hashes from before the switch
+    // start with "$2" and are accepted once, then replaced.)
+    const stored = user.auth.refreshToken;
+    const tokenMatch = stored.startsWith('$2')
+      ? await bcrypt.compare(refreshToken, stored)
+      : stored.length === 64 && crypto.timingSafeEqual(Buffer.from(stored, 'hex'), crypto.createHash('sha256').update(refreshToken).digest());
     if (!tokenMatch) throw new UnauthorizedException('Invalid refresh token');
 
-    const tokens = await this.generateTokens(user);
+    // Keeps the session type chosen at sign-in ("Remember me" or not).
+    const tokens = await this.generateTokens(user, payload.rem === 1);
     await this.saveRefreshToken(user._id.toString(), tokens.refreshToken);
 
     return tokens;
@@ -244,7 +268,10 @@ export class AuthService {
 
   // ── Private helpers ───────────────────────────────────────────
 
-  private async generateTokens(user: UserDocument) {
+  // Session length (owner decision 2026-12-09): "Remember me" → signed in
+  // for 30 days of inactivity; otherwise 12 hours (and the browser ends it
+  // when it closes). Each refresh starts the window again.
+  private async generateTokens(user: UserDocument, remember = false) {
     const payload = { sub: user._id.toString(), email: user.email };
 
     const [accessToken, refreshToken] = await Promise.all([
@@ -252,9 +279,10 @@ export class AuthService {
         secret: this.config.get('JWT_SECRET'),
         expiresIn: this.config.get('JWT_EXPIRES_IN'),
       }),
-      this.jwtService.signAsync(payload, {
+      // jti: every refresh token is unique, so an old one stops working once replaced.
+      this.jwtService.signAsync({ ...payload, rem: remember ? 1 : 0, jti: randomUUID() }, {
         secret: this.config.get('JWT_REFRESH_SECRET'),
-        expiresIn: this.config.get('JWT_REFRESH_EXPIRES_IN'),
+        expiresIn: remember ? SESSION_REMEMBERED : SESSION_DEFAULT,
       }),
     ]);
 
@@ -262,7 +290,7 @@ export class AuthService {
   }
 
   private async saveRefreshToken(userId: string, token: string) {
-    const hashed = await bcrypt.hash(token, 10);
+    const hashed = crypto.createHash('sha256').update(token).digest('hex');
     await this.userModel.findByIdAndUpdate(userId, { 'auth.refreshToken': hashed });
   }
 

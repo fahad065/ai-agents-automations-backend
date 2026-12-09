@@ -90,7 +90,7 @@ export class AuthController {
 
   @SkipThrottle()
   @Get('google')
-  async googleAuth(@Query('redirect') redirect: string, @Res() res: any) {
+  async googleAuth(@Query('redirect') redirect: string, @Query('remember') remember: string, @Res() res: any) {
     const clientId = this.config.get('GOOGLE_CLIENT_ID');
     const callbackUrl = this.config.get('GOOGLE_CALLBACK_URL');
 
@@ -107,7 +107,8 @@ export class AuthController {
     // used here purely to carry the frontend's post-login destination
     // (e.g. /chatbots/some-slug?autostart=1) through, since GoogleButton's
     // navigation is a full page redirect with no other way to preserve it.
-    if (redirect) params.set('state', redirect);
+    // state = "<1|0>|<redirect>": the Remember me choice + where to go next.
+    params.set('state', `${remember === '0' ? '0' : '1'}|${redirect || ''}`);
 
     return res.redirect(
       `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
@@ -123,7 +124,10 @@ export class AuthController {
     @Res() res: any,
   ) {
     const frontendUrl = this.config.get('FRONTEND_URL') || 'http://localhost:3000';
-    const redirectParam = state ? `&redirect=${encodeURIComponent(state)}` : '';
+    const m = /^([01])\|(.*)$/s.exec(state || '');
+    const remember = m ? m[1] === '1' : true;
+    const redirectTo = m ? m[2] : state || '';
+    const redirectParam = (redirectTo ? `&redirect=${encodeURIComponent(redirectTo)}` : '') + `&remember=${remember ? 1 : 0}`;
 
     if (error || !code) {
       return res.redirect(`${frontendUrl}/auth/login?error=cancelled`);
@@ -167,7 +171,7 @@ export class AuthController {
         avatar: profile.picture,
       };
 
-      const result = await this.authService.googleLogin(googleUser);
+      const result = await this.authService.googleLogin(googleUser, remember);
 
       return res.redirect(
         `${frontendUrl}/auth/callback?token=${result.accessToken}&refresh=${result.refreshToken}${redirectParam}`

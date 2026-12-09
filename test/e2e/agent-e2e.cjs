@@ -114,7 +114,8 @@ async function login(page, who) {
     await page.getByTitle('Pause').first().click();
     await page.waitForTimeout(1000);
     ok('pause sets config.paused, status stays trial', row(id).config.paused === true && row(id).status === 'trial');
-    ok('card shows paused', (await page.locator('main').last().innerText()).includes('paused'));
+    const agentCard = page.getByTestId('my-service-card').filter({ hasText: 'Self-test Agent' });
+    ok('card shows paused (chip + status line)', (await agentCard.getByTestId('card-status').innerText()) === 'Paused' && /Paused — resume any time/.test(await agentCard.getByTestId('card-line').innerText()));
     await page.screenshot({ path: path.join(SHOTS, 'agent-my-services.png') });
     await page.getByTitle('Resume').first().click();
     await page.waitForTimeout(1000);

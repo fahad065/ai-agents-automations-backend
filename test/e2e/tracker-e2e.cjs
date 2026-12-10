@@ -536,6 +536,85 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"basic"}})`);
   }, page);
 
+  section = 'Google Drive';
+  await step('pick files from Google Drive (Google faked in the browser)', async () => {
+    // Google's sign-in, picker and Drive download are faked here; everything after (upload, AI read) is real.
+    const GTOKEN = 'ya29.e2e-drive-token';
+    const driveHits = [];
+    const backendLeak = [];
+    await page.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'text/javascript', body: `
+      window.google = window.google || {};
+      google.accounts = { oauth2: { initTokenClient: (cfg) => ({ requestAccessToken: () => { window.__gsi = { client_id: cfg.client_id, scope: cfg.scope }; setTimeout(() => cfg.callback({ access_token: '${GTOKEN}', expires_in: 3600 }), 20); } }) } };` }));
+    await page.route('https://apis.google.com/js/api.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `
+      window.gapi = { load: (name, o) => {
+        function View() {} ['setIncludeFolders','setSelectFolderEnabled','setMimeTypes','setMode','setEnableDrives'].forEach((m) => { View.prototype[m] = function () { return this; }; });
+        function Builder() { this.cfg = {}; }
+        ['setTitle','addView','enableFeature','setMaxItems','setOAuthToken','setDeveloperKey','setAppId'].forEach((m) => { Builder.prototype[m] = function (v) { this.cfg[m] = v; return this; }; });
+        Builder.prototype.setCallback = function (cb) { this.cb = cb; return this; };
+        Builder.prototype.build = function () { const b = this; window.__picker = { token: b.cfg.setOAuthToken, key: b.cfg.setDeveloperKey, appId: b.cfg.setAppId, max: b.cfg.setMaxItems };
+          return { setVisible: () => setTimeout(() => b.cb({ action: 'picked', docs: [
+            { id: 'f1', name: 'vehicle-registration.pdf', mimeType: 'application/pdf', sizeBytes: 900 },
+            { id: 'd1', name: 'Office lease', mimeType: 'application/vnd.google-apps.document', sizeBytes: 0 },
+            { id: 'big', name: 'huge-scan.pdf', mimeType: 'application/pdf', sizeBytes: 30 * 1024 * 1024 },
+          ] }), 20) }; };
+        window.google = window.google || {};
+        google.picker = { DocsView: View, PickerBuilder: Builder, ViewId: { DOCS: 'docs' }, DocsViewMode: { LIST: 'list' },
+          Feature: { MULTISELECT_ENABLED: 'multi', SUPPORT_DRIVES: 'drives' }, Response: { ACTION: 'action', DOCUMENTS: 'docs' },
+          Action: { PICKED: 'picked', CANCEL: 'cancel' }, Document: { ID: 'id', NAME: 'name', MIME_TYPE: 'mimeType' } };
+        (o.callback || o)();
+      } };` }));
+    await page.route('https://www.googleapis.com/drive/v3/files/**', (r) => {
+      const u = r.request().url();
+      driveHits.push({ url: u, auth: r.request().headers().authorization });
+      const body = u.includes('/f1?') ? pdf(['TITLE:Vehicle registration  ', `EXPIRY:${iso(120)}  `]) : pdf(['TITLE:Office lease  ', `EXPIRY:${iso(300)}  `]);
+      return r.fulfill({ status: 200, contentType: 'application/pdf', headers: { 'access-control-allow-origin': '*' }, body });
+    });
+    const watch = (req) => { if (req.url().startsWith(API) && ((req.postData() || '').includes(GTOKEN) || JSON.stringify(req.headers()).includes(GTOKEN))) backendLeak.push(req.url()); };
+    page.on('request', watch);
+
+    await page.goto(`${FE}/dashboard/modules/${id}?tab=documents`, { waitUntil: 'networkidle' });
+    await page.getByTestId('tracker-upload').click();
+    const gItem = page.getByTestId('tracker-upload-gdrive');
+    await gItem.waitFor({ timeout: 5000 });
+    await sleep(300);
+    const menuState = { computer: await page.getByTestId('tracker-upload-computer').isVisible(), drive: await gItem.isVisible(), one: await page.getByText('OneDrive / SharePoint').isVisible() };
+    ok('Upload menu offers this computer, a folder, Google Drive and OneDrive (soon)', menuState.computer && menuState.drive && menuState.one, JSON.stringify(menuState));
+    ok('Basic: Google Drive is marked Pro', /Pro/.test(await gItem.innerText()));
+    await page.screenshot({ path: path.join(SHOTS, 'tracker-upload-menu.png') });
+    await gItem.click();
+    await sleep(800);
+    ok('Basic: Google Drive doesn\'t open (Pro only)', driveHits.length === 0 && !(await page.evaluate(() => !!window.__gsi)));
+    await page.keyboard.press('Escape');
+
+    mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"pro"}})`);
+    await page.goto(`${FE}/dashboard/modules/${id}?tab=documents`, { waitUntil: 'networkidle' });
+    await page.getByTestId('tracker-upload').click();
+    await page.getByTestId('tracker-upload-gdrive').click();
+    for (let i = 0; i < 60; i++) {
+      const got = items(`{userserviceId:ObjectId("${id}"),fileName:{$in:["vehicle-registration.pdf","Office lease.pdf"]}}`);
+      if (got.length === 2 && got.every((x) => x.extractionStatus !== 'pending')) break;
+      await sleep(1000);
+    }
+    const gsi = await page.evaluate(() => window.__gsi);
+    const picker = await page.evaluate(() => window.__picker);
+    ok('asks Google only for drive.file (files the customer picks)', gsi?.scope === 'https://www.googleapis.com/auth/drive.file', JSON.stringify(gsi));
+    ok('picker gets the site\'s API key and app id, up to 100 files', picker?.key && picker?.appId && picker?.max === 100, JSON.stringify(picker));
+    const got = items(`{userserviceId:ObjectId("${id}"),fileName:{$in:["vehicle-registration.pdf","Office lease.pdf"]}}`);
+    const reg = got.find((x) => x.fileName === 'vehicle-registration.pdf');
+    const lease = got.find((x) => x.fileName === 'Office lease.pdf');
+    ok('picked PDF imported and read (title + expiry)', reg?.status === 'needs_review' && reg.title === 'Vehicle registration' && reg.expiryDate === iso(120), JSON.stringify(reg && { s: reg.status, t: reg.title, e: reg.expiryDate, x: reg.extractionError }));
+    ok('Google Doc saved as PDF and read', lease?.title === 'Office lease' && lease.expiryDate === iso(300));
+    ok('files stored in the private bucket like any upload', got.length === 2 && got.every((x) => x.fileKey.startsWith(`users/${ownerId}/tracker/${id}/`)));
+    ok('Drive asked for the file (alt=media) and the Doc as a PDF export, with the token', driveHits.some((h) => /\/f1\?alt=media/.test(h.url)) && driveHits.some((h) => /\/d1\/export\?mimeType=application%2Fpdf/.test(h.url)) && driveHits.every((h) => h.auth === `Bearer ${GTOKEN}`), driveHits.map((h) => h.url.split('/files/')[1]).join(' '));
+    ok('a file over 25 MB is skipped before downloading', !driveHits.some((h) => h.url.includes('/big')) && items(`{fileName:"huge-scan.pdf"}`).length === 0);
+    ok('the Google token never reaches LogicMate\'s servers', backendLeak.length === 0, backendLeak.join(' '));
+    await page.screenshot({ path: path.join(SHOTS, 'tracker-google-drive.png') });
+
+    page.off('request', watch);
+    for (const it of got) await api(ownerTok, 'DELETE', T(`/items/${it._id}`));
+    mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"basic"}})`);
+  }, page);
+
   section = 'Mobile';
   await step('390px', async () => {
     await page.setViewportSize({ width: 390, height: 844 });

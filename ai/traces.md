@@ -1510,3 +1510,6 @@ and reported the page jumping to the top when opening a provider dropdown.
 
 ## 2026-12-10 — Drive import: free file pickers only, wording fixed
 Owner decision: customers pick files from Google Drive / OneDrive / SharePoint in the provider's own picker window (like a normal website upload); no background folder sync (Google restricted scope + paid yearly security assessment). Brochure, tracker Import-tab note and the catalog content (EN + AR) now say "pick files from…" instead of "folders watched every hour / auto-import". Still "coming soon" until built. Google set-up guide: `docs/integrations/google-drive-setup.md`.
+
+## 2026-12-10 — Google Drive picker built; email-in dropped
+Tracker Upload menu: this computer (files/ZIP), a folder, Google Drive (Pro/Custom), OneDrive/SharePoint ("Soon"). Google Drive runs entirely in the customer's browser (`drive.file` scope, Picker, download → `POST /uploads`), so no Google token reaches the backend. Owner dropped forward-by-email; brochure + catalog text no longer say "coming soon" anywhere — drive pickers "Included" on Pro & Custom. e2e: tracker "Google Drive" section fakes Google's scripts/downloads in the browser.

@@ -577,8 +577,8 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     const gItem = page.getByTestId('tracker-upload-gdrive');
     await gItem.waitFor({ timeout: 5000 });
     await sleep(300);
-    const menuState = { computer: await page.getByTestId('tracker-upload-computer').isVisible(), drive: await gItem.isVisible(), one: await page.getByText('OneDrive / SharePoint').isVisible() };
-    ok('Upload menu offers this computer, a folder and Google Drive (OneDrive hidden until built)', menuState.computer && menuState.drive && !menuState.one, JSON.stringify(menuState));
+    const menuState = { computer: await page.getByTestId('tracker-upload-computer').isVisible(), drive: await gItem.isVisible(), work: await page.getByTestId('tracker-upload-ms-work').isVisible(), personal: await page.getByTestId('tracker-upload-ms-personal').isVisible() };
+    ok('Upload menu offers this computer, a folder, Google Drive, OneDrive/SharePoint (work) and OneDrive (personal)', menuState.computer && menuState.drive && menuState.work && menuState.personal, JSON.stringify(menuState));
     ok('Basic: Google Drive is marked Pro', /Pro/.test(await gItem.innerText()));
     await page.screenshot({ path: path.join(SHOTS, 'tracker-upload-menu.png') });
     await gItem.click();
@@ -612,6 +612,124 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
 
     page.off('request', watch);
     for (const it of got) await api(ownerTok, 'DELETE', T(`/items/${it._id}`));
+    mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"basic"}})`);
+  }, page);
+
+  section = 'OneDrive & SharePoint';
+  await step('pick files from OneDrive / SharePoint (Microsoft faked in the browser)', async () => {
+    // Microsoft sign-in (MSAL pop-up), the File Picker v8 window and Microsoft Graph are faked at the network
+    // level; MSAL itself, our picker code, the message channel, the upload and the AI read are real.
+    const CID = '11111111-2222-3333-4444-555555555555';
+    const WORK_TID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const CONS_TID = '9188040d-6c67-4c5b-b112-36a304b66dad';
+    const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+    const seen = { authorize: [], token: [], pickerForm: [], pickerAuth: [], graph: [], dl: [] };
+    const nonces = {};
+    const tenantOf = (url) => (url.includes('/consumers/') ? CONS_TID : WORK_TID);
+    const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
+    await ctx.route('https://login.microsoftonline.com/**', async (r) => {
+      const req = r.request(); const url = req.url();
+      if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      const t = url.includes('/consumers') ? 'consumers' : 'organizations';
+      if (url.includes('discovery/instance')) return r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ tenant_discovery_endpoint: `https://login.microsoftonline.com/${t}/v2.0/.well-known/openid-configuration`, 'api-version': '1.1', metadata: [{ preferred_network: 'login.microsoftonline.com', preferred_cache: 'login.windows.net', aliases: ['login.microsoftonline.com', 'login.windows.net', 'login.microsoft.com', 'sts.windows.net'] }] }) });
+      if (url.includes('openid-configuration')) return r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ issuer: 'https://login.microsoftonline.com/{tenantid}/v2.0', authorization_endpoint: `https://login.microsoftonline.com/${t}/oauth2/v2.0/authorize`, token_endpoint: `https://login.microsoftonline.com/${t}/oauth2/v2.0/token`, end_session_endpoint: `https://login.microsoftonline.com/${t}/oauth2/v2.0/logout`, jwks_uri: `https://login.microsoftonline.com/${t}/discovery/v2.0/keys`, response_modes_supported: ['query', 'fragment', 'form_post'] }) });
+      if (url.includes('/oauth2/v2.0/authorize')) {
+        const q = new URL(url).searchParams;
+        seen.authorize.push({ tenant: t, scope: q.get('scope'), client_id: q.get('client_id'), redirect_uri: q.get('redirect_uri') });
+        const tid = tenantOf(url); nonces[tid] = q.get('nonce');
+        const resp = new URLSearchParams({ code: 'fake-code-' + tid.slice(0, 4), state: q.get('state'), client_info: b64({ uid: 'user-1', utid: tid }), session_state: 'ss' });
+        const sep = q.get('response_mode') === 'query' ? '?' : '#';
+        return r.fulfill({ status: 302, headers: { location: `${q.get('redirect_uri')}${sep}${resp}` } });
+      }
+      if (url.includes('/oauth2/v2.0/token')) {
+        const f = new URLSearchParams(req.postData() || '');
+        const tid = tenantOf(url);
+        const scope = f.get('scope') || '';
+        seen.token.push({ tenant: t, grant: f.get('grant_type'), scope });
+        const now = Math.floor(Date.now() / 1000);
+        const idt = `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ aud: CID, iss: `https://login.microsoftonline.com/${tid}/v2.0`, tid, oid: 'user-1', sub: 'sub-1', name: 'Maya Operations', preferred_username: tid === CONS_TID ? 'maya@outlook.com' : 'maya@contoso.com', nonce: nonces[tid], iat: now, nbf: now, exp: now + 3600, ver: '2.0' })}.sig`;
+        const at = 'AT|' + scope.split(' ').filter((x) => !/^(openid|profile|offline_access)$/.test(x)).join(',');
+        return r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ token_type: 'Bearer', scope, expires_in: 3600, ext_expires_in: 3600, access_token: at, refresh_token: 'rt-' + tid.slice(0, 4), id_token: idt, client_info: b64({ uid: 'user-1', utid: tid }) }) });
+      }
+      return r.fulfill({ status: 404, headers: cors, body: '' });
+    });
+    const pickerPage = (items) => `<!doctype html><html><body>Fake Microsoft picker<script>
+      const opts = JSON.parse(new URLSearchParams(location.search).get('filePicker'));
+      const ch = new MessageChannel(); let n = 0;
+      const send = (command, extra) => ch.port1.postMessage({ type: 'command', id: String(++n), data: Object.assign({ command }, extra) });
+      ch.port1.onmessage = (e) => { const m = e.data;
+        if (m.type === 'activate') send('authenticate', { type: 'SharePoint', resource: location.origin });
+        if (m.type === 'result' && m.data && m.data.result === 'token') { fetch('/__report', { method: 'POST', body: JSON.stringify({ token: m.data.token, opts }) }).finally(() => send('pick', { items: ${JSON.stringify(items)} })); }
+      };
+      window.opener.postMessage({ type: 'initialize', channelId: opts.messaging.channelId }, opts.messaging.origin, [ch.port2]);
+    </script></body></html>`;
+    const workItems = [
+      { id: 'w1', name: 'insurance-policy.pdf', size: 900, parentReference: { driveId: 'drv-work' }, '@sharePoint.endpoint': 'https://contoso-my.sharepoint.com/_api/v2.0' },
+      { id: 'wbig', name: 'huge-plan.pdf', size: 30 * 1024 * 1024, parentReference: { driveId: 'drv-work' }, '@sharePoint.endpoint': 'https://contoso-my.sharepoint.com/_api/v2.0' },
+    ];
+    const personalItems = [{ id: 'p1', name: 'passport-scan.pdf', size: 800, parentReference: { driveId: 'drv-home' }, '@sharePoint.endpoint': 'https://my.microsoftpersonalcontent.com/_api/v2.0' }];
+    const pdfs = { w1: pdf(['TITLE:Liability insurance  ', `EXPIRY:${iso(150)}  `]), p1: pdf(['TITLE:Passport  ', `EXPIRY:${iso(400)}  `]) };
+    const handlePicker = (items) => async (r) => {
+      const req = r.request(); const u = new URL(req.url());
+      if (u.pathname === '/__report') { seen.pickerAuth.push(JSON.parse(req.postData() || '{}')); return r.fulfill({ status: 204, headers: cors }); }
+      if (u.pathname.startsWith('/__dl/')) { const id = u.pathname.split('/').pop(); seen.dl.push(id); return r.fulfill({ headers: cors, contentType: 'application/pdf', body: pdfs[id] }); }
+      seen.pickerForm.push({ url: req.url().split('?')[0], method: req.method(), token: new URLSearchParams(req.postData() || '').get('access_token') });
+      return r.fulfill({ contentType: 'text/html', body: pickerPage(items) });
+    };
+    await ctx.route('https://contoso-my.sharepoint.com/**', handlePicker(workItems));
+    await ctx.route('https://onedrive.live.com/**', handlePicker(personalItems));
+    await ctx.route('https://dl.fake-onedrive.test/**', (r) => { const id = new URL(r.request().url()).pathname.split('/').pop(); seen.dl.push(id); return r.fulfill({ headers: cors, contentType: 'application/pdf', body: pdfs[id] }); });
+    await ctx.route('https://graph.microsoft.com/**', (r) => {
+      const req = r.request(); const u = new URL(req.url());
+      if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+      seen.graph.push({ path: u.pathname + u.search, auth: req.headers().authorization });
+      if (u.pathname === '/v1.0/me/drive') return r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ webUrl: 'https://contoso-my.sharepoint.com/personal/maya_contoso_com/Documents' }) });
+      const m = u.pathname.match(/\/drives\/([^/]+)\/items\/([^/]+)$/);
+      if (m) return r.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ id: m[2], name: m[2] === 'w1' ? 'insurance-policy.pdf' : 'passport-scan.pdf', size: 900, file: { mimeType: 'application/pdf' }, '@microsoft.graph.downloadUrl': `https://dl.fake-onedrive.test/${m[2]}` }) });
+      return r.fulfill({ status: 404, headers: cors, body: '{}' });
+    });
+
+    const msLeak = [];
+    const msWatch = (req) => { if (req.url().startsWith(API) && ((req.postData() || '').includes('AT|') || JSON.stringify(req.headers()).includes('AT|'))) msLeak.push(req.url()); };
+    page.on('request', msWatch);
+    const added = (names) => items(`{userserviceId:ObjectId("${id}"),fileName:{$in:${JSON.stringify(names)}}}`);
+    const waitRead = async (names) => { for (let i = 0; i < 60; i++) { const g = added(names); if (g.length === names.length && g.every((x) => x.extractionStatus !== 'pending')) return g; await sleep(1000); } return added(names); };
+
+    mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"pro"}})`);
+    await page.goto(`${FE}/dashboard/modules/${id}?tab=documents`, { waitUntil: 'networkidle' });
+
+    // Work / school: OneDrive for Business + SharePoint
+    for (let attempt = 0; attempt < 2 && !seen.pickerForm.some((f) => f.url.includes('sharepoint')); attempt++) {
+      await page.getByTestId('tracker-upload').click();
+      await page.getByTestId('tracker-upload-ms-work').click();
+      await sleep(2500);
+    }
+    const work = await waitRead(['insurance-policy.pdf']);
+    const w = work[0];
+    ok('work: Microsoft sign-in asks only for read access (User.Read, Files.Read.All)', seen.authorize.some((a) => a.tenant === 'organizations' && /Files\.Read\.All/.test(a.scope) && !/Write/i.test(a.scope) && a.client_id === CID && /\/auth\/microsoft-popup$/.test(a.redirect_uri)), JSON.stringify(seen.authorize));
+    ok('work: picker opened at the customer\'s OneDrive (FilePicker.aspx, POST, SharePoint token)', seen.pickerForm.some((f) => f.url === 'https://contoso-my.sharepoint.com/_layouts/15/FilePicker.aspx' && f.method === 'POST' && /^AT\|https:\/\/contoso-my\.sharepoint\.com\/\.default/.test(f.token || '')), JSON.stringify(seen.pickerForm));
+    const wAuth = seen.pickerAuth.find((a) => a.opts?.typesAndSources?.pivots?.sharedLibraries);
+    ok('work: picker\'s token request answered over the message channel; SharePoint libraries + multi-select on', !!wAuth && /contoso-my\.sharepoint\.com\/\.default/.test(wAuth.token) && wAuth.opts.selection?.mode === 'multiple' && wAuth.opts.messaging.origin === FE, JSON.stringify(wAuth));
+    ok('work: picked PDF imported and read (title + expiry)', w?.status === 'needs_review' && w.title === 'Liability insurance' && w.expiryDate === iso(150), JSON.stringify(w && { s: w.status, t: w.title, e: w.expiryDate, x: w.extractionError }));
+    ok('work: download link fetched from Microsoft Graph with a Files.Read.All token', seen.graph.some((g) => g.path === '/v1.0/drives/drv-work/items/w1' && /Files\.Read\.All/.test(g.auth || '')) && seen.dl.includes('w1'), JSON.stringify(seen.graph));
+    ok('work: a file over 25 MB is skipped before downloading', !seen.dl.includes('wbig') && !seen.graph.some((g) => g.path.includes('wbig')) && items(`{fileName:"huge-plan.pdf"}`).length === 0);
+
+    // Personal OneDrive (outlook.com / hotmail accounts)
+    for (let attempt = 0; attempt < 2 && !seen.pickerForm.some((f) => f.url.includes('onedrive.live.com')); attempt++) {
+      await page.getByTestId('tracker-upload').click();
+      await page.getByTestId('tracker-upload-ms-personal').click();
+      await sleep(2500);
+    }
+    const pers = (await waitRead(['passport-scan.pdf']))[0];
+    ok('personal: sign-in on the consumers authority, read-only', seen.authorize.some((a) => a.tenant === 'consumers' && /Files\.Read\b/.test(a.scope) && !/Write/i.test(a.scope)), JSON.stringify(seen.authorize.map((a) => a.tenant + ':' + a.scope)));
+    ok('personal: picker opened at onedrive.live.com/picker with a OneDrive.ReadOnly token', seen.pickerForm.some((f) => f.url === 'https://onedrive.live.com/picker' && /OneDrive\.ReadOnly/.test(f.token || '')), JSON.stringify(seen.pickerForm.map((f) => f.url + ' ' + f.token)));
+    ok('personal: picked PDF imported and read', pers?.title === 'Passport' && pers.expiryDate === iso(400), JSON.stringify(pers && { t: pers.title, e: pers.expiryDate, x: pers.extractionError }));
+    ok('files stored in the private bucket like any upload', [w, pers].every((x) => x?.fileKey?.startsWith(`users/${ownerId}/tracker/${id}/`)));
+    page.off('request', msWatch);
+    ok('Microsoft tokens never reach LogicMate\'s servers', seen.token.length > 0 && msLeak.length === 0, msLeak.join(' '));
+    await page.screenshot({ path: path.join(SHOTS, 'tracker-onedrive.png') });
+
+    for (const it of [w, pers]) if (it) await api(ownerTok, 'DELETE', T(`/items/${it._id}`));
     mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"basic"}})`);
   }, page);
 

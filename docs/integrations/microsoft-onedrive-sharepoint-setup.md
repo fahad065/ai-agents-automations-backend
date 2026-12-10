@@ -16,20 +16,20 @@ Time needed: about 30 minutes, plus a day or two for partner-account approval.
 1. Go to https://entra.microsoft.com → **Identity → Applications → App registrations → New registration**.
 2. Name: `LogicMate`
 3. Supported account types: **Accounts in any organizational directory (any Microsoft Entra ID tenant — multitenant) and personal Microsoft accounts (e.g. Skype, Xbox)** — this covers company OneDrive/SharePoint *and* personal OneDrive.
-4. Redirect URI: platform **Single-page application (SPA)** → `https://www.logicmate.io`
+4. Redirect URI: platform **Single-page application (SPA)** → `https://www.logicmate.io/auth/microsoft-popup` (exactly this — it's the page Microsoft's sign-in window returns to)
 5. Register.
 6. Copy the **Application (client) ID** from the Overview page.
 
 ## Step 2 — Add the local testing address
-**Authentication** → under *Single-page application* → **Add URI** → `http://localhost:3000` → Save.
+**Authentication** → under *Single-page application* → **Add URI** → `http://localhost:3000/auth/microsoft-popup` → Save. Leave *Access tokens* and *ID tokens* (implicit grant) **unticked** — not needed.
 No client secret or certificate is needed (the sign-in happens in a Microsoft pop-up in the browser).
 
 ## Step 3 — Read-only permissions
-**API permissions → Add a permission**:
-- **Microsoft Graph → Delegated** → `Files.Read.All` (read the files the user picks, including SharePoint and files shared with them). `User.Read` is already there.
-- **SharePoint → Delegated** → `MyFiles.Read` and `AllSites.Read` (the picker window needs these to browse OneDrive and SharePoint).
+**API permissions → Add a permission**, all **Delegated** (these are the ones Microsoft's own File Picker docs list for reading):
+- **Microsoft Graph** → `Files.Read.All` and `Sites.Read.All` (`User.Read` is already there). Personal OneDrive accounts use `Files.Read`, which Microsoft includes under the same permissions.
+- **SharePoint** → `MyFiles.Read` and `AllSites.Read`.
 
-Check the **Admin consent required** column: these normally show **No**. Don't press "Grant admin consent" — that only applies to your own company. Don't add anything with *Write* or *Manage*.
+Don't add anything with *Write*. Don't press "Grant admin consent" (that only applies to your own company). Some customers' IT departments require an admin to approve apps that read SharePoint sites — Microsoft shows their admin a one-time approval request.
 
 ## Step 4 — Branding
 **Branding & properties**:
@@ -55,10 +55,10 @@ Public value, no secret. Then tell me "Microsoft set up" and I'll build it.
 - In some companies, IT only allows approved apps. Their IT admin approves LogicMate once (Microsoft shows them a "Need admin approval" request); after that everyone in that company can use it. That's normal for any app and free.
 
 ## What I will build (for your information)
-- **Upload → OneDrive / SharePoint** on the tracker (Pro and Custom only), next to Google Drive and "From this computer".
+- **Upload → OneDrive / SharePoint (work)** and **Upload → OneDrive (personal)** on the tracker (Pro and Custom only), next to Google Drive and "this computer". Built 2026-12-10 (`frontend src/lib/microsoft-picker.ts`, sign-in return page `/auth/microsoft-popup`).
 - The customer's browser downloads each picked file from Microsoft with that short-lived permission and uploads it to our private R2 bucket through `POST /uploads` (purpose `tracker-document`) — same limits, 25 MB, AI read, "Needs review". Office files that aren't PDFs/photos are refused with a clear message (as today).
 - LogicMate's servers never hold a Microsoft login. The customer can remove LogicMate at https://myapplications.microsoft.com (work) or https://account.live.com/consent/Manage (personal).
 
-I couldn't open Microsoft's documentation from this session, so the exact permission names in step 3 are from memory. I'll check them against Microsoft's picker docs when I build it and tell you if one needs changing.
+Permissions and flow follow Microsoft's File Picker v8 docs and samples (github.com/OneDrive/samples, samples/file-picking).
 
 Sources: [File picker (v8)](https://learn.microsoft.com/onedrive/developer/controls/file-pickers/) · [Register an app](https://learn.microsoft.com/entra/identity-platform/quickstart-register-app) · [Publisher verification](https://learn.microsoft.com/entra/identity-platform/publisher-verification-overview) · [Publisher domain](https://learn.microsoft.com/entra/identity-platform/howto-configure-publisher-domain)

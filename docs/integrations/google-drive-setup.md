@@ -35,7 +35,7 @@ Time needed: about 30–45 minutes of clicking, then Google's brand check (usual
 - Application home page: `https://www.logicmate.io`
 - Privacy policy: `https://www.logicmate.io/privacy`
 - Terms of service: `https://www.logicmate.io/terms`
-- Authorized domains: `logicmate.io` (and the Railway domain of the backend if it isn't on logicmate.io, e.g. `up.railway.app` is **not** allowed — use your own API domain such as `api.logicmate.io` if you have one)
+- Authorized domains: `logicmate.io`
 - Developer contact email: `hello@logicmate.io`
 
 Save. If it shows **Verify branding**, click it.
@@ -51,17 +51,15 @@ Save. If it shows **Verify branding**, click it.
 - Do **not** add `drive` or `drive.readonly`.
 - Save. It should appear under **non-sensitive scopes**.
 
-## Step 6 — OAuth client (for the Drive connection)
+## Step 6 — OAuth client (lets the customer sign in to their Drive inside the picker)
 **Google Auth Platform → Clients → Create client**:
 - Application type: **Web application**
 - Name: `LogicMate Drive`
 - Authorized JavaScript origins:
   - `https://www.logicmate.io`
   - `http://localhost:3000` (local testing)
-- Authorized redirect URIs:
-  - `https://<your backend domain>/api/v1/integrations/google/callback`
-  - `http://localhost:4000/api/v1/integrations/google/callback`
-- Create → copy the **Client ID** and **Client secret**.
+- Authorized redirect URIs: **leave empty** (the sign-in happens in a Google pop-up in the browser; nothing goes back to our backend).
+- Create → copy the **Client ID**. You don't need the client secret.
 
 ## Step 7 — API key (for the file picker)
 **APIs & Services → Credentials → Create credentials → API key**, then **Edit API key**:
@@ -76,28 +74,26 @@ Save. If it shows **Verify branding**, click it.
 ## Step 8 — Brand check
 Back in **Google Auth Platform → Branding / Verification centre**: wait until branding shows **Verified** (usually minutes; up to a few business days). Until then customers see an "unverified app" warning when connecting.
 
-## Step 9 — Send me (or set on Railway / Vercel)
-Set these yourself — never paste the secret in chat:
+## Step 9 — Set on Vercel
+All three are public values that the browser needs (no secret anywhere):
 
 | Where | Name | Value |
 |---|---|---|
-| Railway (backend) | `GOOGLE_DRIVE_CLIENT_ID` | Client ID from step 6 |
-| Railway (backend) | `GOOGLE_DRIVE_CLIENT_SECRET` | Client secret from step 6 |
-| Railway (backend) | `GOOGLE_DRIVE_REDIRECT_URI` | the production redirect URI from step 6 |
+| Vercel (frontend) | `NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID` | Client ID from step 6 |
 | Vercel (frontend) | `NEXT_PUBLIC_GOOGLE_PICKER_API_KEY` | API key from step 7 |
 | Vercel (frontend) | `NEXT_PUBLIC_GOOGLE_APP_ID` | Project number from step 1 |
 
-Then tell me "Google Drive set up" and I'll build the button, the connection and the import.
+Then tell me "Google Drive set up" and I'll build it.
 
 ---
 
 ## What I will build (for your information)
-- **Connect Google Drive** on the Import tab (Pro and Custom only), one connection per tracker; the access token is stored encrypted, like API keys; **Disconnect** removes it and revokes it at Google.
-- **Choose from Google Drive** → Google Picker → the picked files are copied into the private R2 bucket and go through the same path as uploads (plan limits, 25 MB, AI read, "Needs review").
-- Account export lists the connection; account deletion revokes it.
-- Privacy Policy: one line saying Drive access is limited to the files the customer chooses and is used only to import them (I'll give you the text).
+- **Upload → Google Drive** on the tracker's Documents/Import tab (Pro and Custom only). Google's pop-up asks the customer to sign in and allow access to the files they pick; Google's picker opens; they go into a folder and tick the documents.
+- The customer's **browser** downloads each picked file from Google with that one-hour permission and uploads it to our private R2 bucket through the normal `POST /uploads` (purpose `tracker-document`) — same plan limits, 25 MB, AI read, "Needs review". Google Docs/Sheets files are saved as PDF.
+- LogicMate's servers never hold a Google login: nothing to store, encrypt or disconnect. The permission ends when the tab closes (and the customer can remove LogicMate any time at myaccount.google.com/permissions).
+- Privacy Policy: one line saying files picked from Google Drive, OneDrive or SharePoint are copied into the customer's tracker; we only see the files they pick (I'll give you the text).
 
-## Later, only if customers ask: automatic folder sync
-Needs `drive.readonly` (restricted): Google's restricted-scope verification **plus** an annual CASA security assessment by an approved lab (cost varies, often several hundred to a few thousand USD a year), and a demo video for Google. We decide on that once Pro customers request it.
+## Not planned: automatic folder sync
+Owner decision (2026-12-10): free pickers only. Background folder sync would need `drive.readonly` (restricted): Google's restricted-scope verification **plus** an annual CASA security assessment by an approved lab (a paid yearly cost) and a demo video for Google — not built.
 
 Sources: [Choose Google Drive API scopes](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) · [Integrate the Google Picker into web apps](https://developers.google.com/workspace/drive/picker/guides/web-picker) · [Sensitive scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification) · [Brand verification](https://developers.google.com/identity/verification/authentication-verification)

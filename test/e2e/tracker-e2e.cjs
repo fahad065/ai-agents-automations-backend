@@ -578,7 +578,7 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     await gItem.waitFor({ timeout: 5000 });
     await sleep(300);
     const menuState = { computer: await page.getByTestId('tracker-upload-computer').isVisible(), drive: await gItem.isVisible(), one: await page.getByText('OneDrive / SharePoint').isVisible() };
-    ok('Upload menu offers this computer, a folder, Google Drive and OneDrive (soon)', menuState.computer && menuState.drive && menuState.one, JSON.stringify(menuState));
+    ok('Upload menu offers this computer, a folder and Google Drive (OneDrive hidden until built)', menuState.computer && menuState.drive && !menuState.one, JSON.stringify(menuState));
     ok('Basic: Google Drive is marked Pro', /Pro/.test(await gItem.innerText()));
     await page.screenshot({ path: path.join(SHOTS, 'tracker-upload-menu.png') });
     await gItem.click();

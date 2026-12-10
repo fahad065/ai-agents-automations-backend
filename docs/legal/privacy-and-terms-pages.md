@@ -19,7 +19,7 @@ partial draft (`privacy-terms-file-storage.md`).
 | Field | English | Arabic |
 |---|---|---|
 | Title | Privacy Policy | سياسة الخصوصية |
-| Subtitle | Last updated: 23 November 2026 | آخر تحديث: 23 نوفمبر 2026 |
+| Subtitle | Last updated: 10 December 2026 | آخر تحديث: 10 ديسمبر 2026 |
 | Meta title | Privacy Policy — LogicMate | سياسة الخصوصية — LogicMate |
 | Meta description | How LogicMate collects, uses, stores and protects your data and your customers' data. | كيف تجمع LogicMate بياناتك وبيانات عملائك وتستخدمها وتحفظها وتحميها. |
 
@@ -42,7 +42,8 @@ partial draft (`privacy-terms-file-storage.md`).
   <li><strong>Documents you upload</strong> to your profile, such as an Emirates ID, passport or trade licence.</li>
   <li><strong>Your chatbot content:</strong> your business information, knowledge base (questions, answers, links, photos and brochures), branch locations, opening hours and settings.</li>
   <li><strong>API keys</strong> you add for AI providers (for example OpenAI, Anthropic or Google). LogicMate works on a "bring your own key" basis: AI usage is billed to you directly by the provider.</li>
-  <li><strong>Connected accounts</strong> you choose to link, such as YouTube, Instagram or a WhatsApp Business number, including the access tokens needed to post or reply on your behalf.</li>
+  <li><strong>Documents you track</strong> with the Document Expiry &amp; Renewal Tracker: the files you add (from your computer, Google Drive, OneDrive or SharePoint) and the details read from them or typed in, such as document type, holder name, document number, issuer and dates, plus the email addresses of people you ask us to remind.</li>
+  <li><strong>Chatbot channels</strong> you connect, such as a WhatsApp Business number or an Instagram account, including the access tokens needed to reply on your behalf.</li>
   <li><strong>Billing details:</strong> your plan, the bank-transfer reference you submit, payment status and invoices. We do not collect or store card numbers.</li>
   <li><strong>Usage information:</strong> such as features used, agent and automation runs, chatbot message counts, and a log of important account actions (for security and support).</li>
   <li><strong>Messages you send us</strong> by email or through the website.</li>
@@ -73,7 +74,7 @@ partial draft (`privacy-terms-file-storage.md`).
 <p>We do not sell your personal data, and we do not use your or your customers' data to train AI models.</p>
 
 <h2>4. AI providers and your API keys</h2>
-<p>When a chatbot answers a question, or an agent or automation runs, the relevant text (the visitor's message and the matching parts of your knowledge base) is sent to the AI provider you selected, using your own API key. That provider processes it under its own terms and privacy policy. Please review the terms of the provider you choose.</p>
+<p>When a chatbot answers a question, or an agent or automation runs, the relevant text (the visitor's message and the matching parts of your knowledge base) is sent to the AI provider you selected, using your own API key. When the Document Expiry &amp; Renewal Tracker reads a document, that one file is sent to your chosen AI provider with your key, only to read its dates and details. That provider processes it under its own terms and privacy policy. Please review the terms of the provider you choose.</p>
 <p>Your API keys are encrypted before they are stored, are never shown again after you save them, and are never written to our logs.</p>
 
 <h2>5. How we store your files</h2>
@@ -81,11 +82,21 @@ partial draft (`privacy-terms-file-storage.md`).
 <p>These files are visible only to you and to authorised LogicMate staff who need them to support your account:</p>
 <ul>
   <li>Documents you upload to your profile.</li>
+  <li>Documents in your Document Expiry &amp; Renewal Tracker.</li>
   <li>Invoices we issue to you.</li>
 </ul>
 <p>Private files are never publicly accessible. When you open one, we create a secure link that expires after five minutes.</p>
 <h3>Files shown to the public</h3>
 <p>Photos and brochures you add to your chatbot's knowledge base are shown to visitors who chat with your chatbot, so anyone with the link can open them. Please do not add anything to your knowledge base that you would not publish on your own website.</p>
+
+<h3>Files you pick from Google Drive, OneDrive or SharePoint</h3>
+<p>On plans that include it, you can add documents to your tracker straight from Google Drive, OneDrive or SharePoint. When you do:</p>
+<ul>
+  <li>Google or Microsoft asks you to sign in and allow LogicMate to open the files you pick. LogicMate can see only those files, never the rest of your drive.</li>
+  <li>Your browser downloads each file you picked and uploads a copy to your private tracker storage. From then on it is treated like any other private file.</li>
+  <li>The sign-in permission stays in your browser and lasts about an hour. LogicMate's servers never receive or store your Google or Microsoft login.</li>
+  <li>LogicMate never changes, moves or deletes anything in your drive.</li>
+</ul>
 
 <h2>6. Who we share information with</h2>
 <p>We share information only with service providers who help us run LogicMate, and only as much as they need:</p>
@@ -95,7 +106,8 @@ partial draft (`privacy-terms-file-storage.md`).
   <li><strong>Railway</strong> and <strong>Vercel</strong> — application hosting</li>
   <li><strong>Resend</strong> — sending emails</li>
   <li><strong>Sentry</strong> — error monitoring</li>
-  <li><strong>Google</strong> — sign-in with Google, YouTube connection, and (only if you accept analytics cookies) Google Analytics</li>
+  <li><strong>Google</strong> — sign-in with Google, picking files from Google Drive (only when you choose to), and (only if you accept analytics cookies) Google Analytics</li>
+  <li><strong>Microsoft</strong> — picking files from OneDrive or SharePoint (only when you choose to)</li>
   <li><strong>Meta</strong> — delivering WhatsApp and Instagram messages for chatbots that use those channels</li>
   <li><strong>The AI provider you choose</strong> (such as OpenAI, Anthropic or Google), using your own API key</li>
 </ul>
@@ -122,6 +134,7 @@ partial draft (`privacy-terms-file-storage.md`).
   <li><strong>Account and chatbot data</strong> is kept while your account is active.</li>
   <li><strong>Chatbot conversations</strong> are kept while the chatbot exists so you can review them, and are deleted when you delete the chatbot or your account.</li>
   <li><strong>Documents and knowledge-base files</strong> are deleted from storage when you remove them, delete the knowledge entry or chatbot, or delete your account.</li>
+  <li><strong>Tracked documents</strong> and their details are kept while your tracker exists. A document's file is deleted when you delete the document; everything is deleted when you delete your account. A copy picked from a drive is deleted the same way and does not affect the original in your drive.</li>
   <li><strong>When you delete your account</strong>, we delete your profile details, documents, chatbots and all their files, knowledge base, conversations, API keys, subscriptions and notifications. Your account is anonymised.</li>
   <li><strong>Invoices and payment records</strong> are kept after your account is deleted, with your name and contact details removed, for as long as the law requires us to keep accounting records (at least five years). They are not used for anything else.</li>
 </ul>
@@ -132,13 +145,14 @@ partial draft (`privacy-terms-file-storage.md`).
   <li><strong>Correct</strong> your details in your profile.</li>
   <li><strong>Download</strong> a copy of your data from Settings → Security → Download My Data.</li>
   <li><strong>Delete</strong> your account from Settings → Security. You can delete it instantly, or schedule deletion: your account keeps working, we remind you the day before, and everything is deleted on day 8. You can cancel a scheduled deletion until then.</li>
-  <li><strong>Disconnect</strong> YouTube or Instagram from your dashboard at any time. You can also remove LogicMate's access to your Google account at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>.</li>
+  <li><strong>Remove access</strong> you gave LogicMate at any time: for Google at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>; for a Microsoft work or school account at <a href="https://myapplications.microsoft.com" target="_blank" rel="noopener noreferrer">myapplications.microsoft.com</a>; for a personal Microsoft account at <a href="https://account.live.com/consent/Manage" target="_blank" rel="noopener noreferrer">account.live.com/consent/Manage</a>. WhatsApp and Instagram chatbot channels can be switched off in the chatbot's Channels tab.</li>
   <li><strong>Cookies:</strong> change your choice from the cookie settings link at the bottom of the website.</li>
 </ul>
 <p>For any other request, email <a href="mailto:hello@logicmate.io">hello@logicmate.io</a>. We reply within 30 days. You also have the right to complain to your local data protection authority.</p>
 
-<h2>12. YouTube and Google data</h2>
-<p>If you connect a YouTube channel, LogicMate uses YouTube API Services to upload videos and read basic channel information for you. By connecting, you agree to the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>, and Google's use of data is covered by the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>. LogicMate's use of information received from Google APIs follows the Google API Services User Data Policy, including its Limited Use requirements.</p>
+<h2>12. Google and Microsoft data</h2>
+<p>LogicMate uses Google APIs to let you sign in with Google and to pick files from Google Drive, and Microsoft APIs to let you pick files from OneDrive and SharePoint. We use the files you pick only to add them to your tracker and read their dates; we do not use them for advertising, do not sell them, do not use them to train AI models, and do not let anyone read them except as needed to run the service, for security, or where the law requires it.</p>
+<p>LogicMate's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">Google API Services User Data Policy</a>, including the Limited Use requirements. Google's own use of data is covered by the <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google Privacy Policy</a>, and Microsoft's by the <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer">Microsoft Privacy Statement</a>.</p>
 
 <h2>13. Children</h2>
 <p>LogicMate is a business service and is not meant for anyone under 18. We do not knowingly collect data from children. Businesses must not use LogicMate chatbots to collect data from children where the law does not allow it.</p>
@@ -169,7 +183,8 @@ partial draft (`privacy-terms-file-storage.md`).
   <li><strong>المستندات اللي ترفعها</strong> في ملفك الشخصي، مثل الهوية الإماراتية أو الجواز أو الرخصة التجارية.</li>
   <li><strong>محتوى الشات بوت حقك:</strong> معلومات شركتك، وقاعدة المعرفة (الأسئلة والأجوبة والروابط والصور والبروشورات)، والفروع، وأوقات الدوام، والإعدادات.</li>
   <li><strong>مفاتيح API</strong> اللي تضيفها لمزوّدي الذكاء الاصطناعي (مثل OpenAI أو Anthropic أو Google). LogicMate تشتغل بنظام "مفتاحك إنت": تكلفة استخدام الذكاء الاصطناعي يحاسبك عليها المزوّد مباشرة.</li>
-  <li><strong>الحسابات المربوطة</strong> اللي تختار تربطها، مثل YouTube أو Instagram أو رقم WhatsApp Business، مع رموز الدخول اللازمة عشان ننشر أو نرد نيابة عنك.</li>
+  <li><strong>المستندات اللي تتابعها</strong> في متتبّع انتهاء وتجديد المستندات: الملفات اللي تضيفها (من جهازك أو Google Drive أو OneDrive أو SharePoint) والتفاصيل اللي تنقرا منها أو تكتبها، مثل نوع المستند واسم صاحبه ورقمه والجهة اللي أصدرته والتواريخ، وإيميلات الأشخاص اللي تطلب منا نذكّرهم.</li>
+  <li><strong>قنوات الشات بوت</strong> اللي تربطها، مثل رقم WhatsApp Business أو حساب Instagram، مع رموز الدخول اللازمة عشان نرد نيابة عنك.</li>
   <li><strong>بيانات الفوترة:</strong> باقتك، ورقم مرجع التحويل البنكي اللي ترسله، وحالة الدفع، والفواتير. ما نجمع ولا نحفظ أرقام البطاقات.</li>
   <li><strong>بيانات الاستخدام:</strong> مثل الخصايص اللي تستخدمها، وتشغيلات الوكلاء والأتمتة، وعدد رسايل الشات بوت، وسجل لأهم الإجراءات في الحساب (للأمان والدعم).</li>
   <li><strong>الرسايل اللي ترسلها لنا</strong> بالإيميل أو من الموقع.</li>
@@ -200,7 +215,7 @@ partial draft (`privacy-terms-file-storage.md`).
 <p>ما نبيع بياناتك الشخصية، وما نستخدم بياناتك ولا بيانات عملائك عشان ندرّب نماذج ذكاء اصطناعي.</p>
 
 <h2>4. مزوّدي الذكاء الاصطناعي ومفاتيح API حقتك</h2>
-<p>لما الشات بوت يجاوب سؤال، أو يشتغل وكيل أو أتمتة، النص المطلوب (رسالة الزائر والأجزاء المناسبة من قاعدة المعرفة حقك) ينرسل لمزوّد الذكاء الاصطناعي اللي اخترته، بمفتاح API حقك. والمزوّد يعالجه حسب شروطه وسياسة الخصوصية حقته، فراجع شروط المزوّد اللي تختاره.</p>
+<p>لما الشات بوت يجاوب سؤال، أو يشتغل وكيل أو أتمتة، النص المطلوب (رسالة الزائر والأجزاء المناسبة من قاعدة المعرفة حقك) ينرسل لمزوّد الذكاء الاصطناعي اللي اخترته، بمفتاح API حقك. ولما متتبّع المستندات يقرا مستند، هالملف بروحه ينرسل لمزوّد الذكاء الاصطناعي اللي اخترته بمفتاحك، بس عشان يقرا تواريخه وتفاصيله. والمزوّد يعالجه حسب شروطه وسياسة الخصوصية حقته، فراجع شروط المزوّد اللي تختاره.</p>
 <p>مفاتيح API حقتك تتشفّر قبل ما تنحفظ، وما تنعرض مرة ثانية بعد ما تحفظها، وما تنكتب أبداً في سجلاتنا.</p>
 
 <h2>5. كيف نحفظ ملفاتك</h2>
@@ -208,11 +223,21 @@ partial draft (`privacy-terms-file-storage.md`).
 <p>هذي الملفات تشوفها إنت بس، وموظفين LogicMate المخوّلين اللي يحتاجونها عشان يساعدونك في حسابك:</p>
 <ul>
   <li>المستندات اللي ترفعها في ملفك الشخصي.</li>
+  <li>المستندات اللي في متتبّع انتهاء وتجديد المستندات حقك.</li>
   <li>الفواتير اللي نصدرها لك.</li>
 </ul>
 <p>الملفات الخاصة ما تكون متاحة للعامة أبداً. ولما تفتح أي ملف منها، نسوي لك رابط آمن ينتهي بعد خمس دقايق.</p>
 <h3>الملفات اللي تظهر للعامة</h3>
 <p>الصور والبروشورات اللي تضيفها لقاعدة معرفة الشات بوت حقك تظهر للزوار اللي يكلّمون الشات بوت، يعني أي حد عنده الرابط يقدر يفتحها. لا تضيف لقاعدة المعرفة أي شي ما تنشره في موقعك.</p>
+
+<h3>الملفات اللي تختارها من Google Drive أو OneDrive أو SharePoint</h3>
+<p>في الباقات اللي تشمل هالخاصية، تقدر تضيف مستندات للمتتبّع مباشرة من Google Drive أو OneDrive أو SharePoint. ولما تسوي هالشي:</p>
+<ul>
+  <li>Google أو Microsoft يطلبون منك تسجّل دخول وتسمح لـ LogicMate تفتح الملفات اللي تختارها. LogicMate تشوف هالملفات بس، وما تشوف باقي الدرايف أبداً.</li>
+  <li>متصفحك ينزّل كل ملف اخترته ويرفع نسخة منه لمساحة التخزين الخاصة بالمتتبّع حقك، وبعدها يتعامل وياه مثل أي ملف خاص ثاني.</li>
+  <li>صلاحية الدخول تظل في متصفحك وتدوم حوالي ساعة. وسيرفرات LogicMate ما توصلها ولا تحفظ دخولك لـ Google أو Microsoft أبداً.</li>
+  <li>LogicMate ما تغيّر ولا تنقل ولا تحذف أي شي في الدرايف حقك.</li>
+</ul>
 
 <h2>6. مع منو نشارك المعلومات</h2>
 <p>نشارك المعلومات بس ويا مزوّدي الخدمة اللي يساعدونا نشغّل LogicMate، وبس بالقدر اللي يحتاجونه:</p>
@@ -222,7 +247,8 @@ partial draft (`privacy-terms-file-storage.md`).
   <li><strong>Railway</strong> و <strong>Vercel</strong> — استضافة المنصة</li>
   <li><strong>Resend</strong> — إرسال الإيميلات</li>
   <li><strong>Sentry</strong> — متابعة الأخطاء</li>
-  <li><strong>Google</strong> — الدخول بحساب Google، وربط YouTube، و Google Analytics (بس إذا وافقت على ملفات تعريف الارتباط التحليلية)</li>
+  <li><strong>Google</strong> — الدخول بحساب Google، واختيار الملفات من Google Drive (بس لما تختار هالشي)، و Google Analytics (بس إذا وافقت على ملفات تعريف الارتباط التحليلية)</li>
+  <li><strong>Microsoft</strong> — اختيار الملفات من OneDrive أو SharePoint (بس لما تختار هالشي)</li>
   <li><strong>Meta</strong> — توصيل رسايل WhatsApp و Instagram للشات بوتات اللي تستخدم هالقنوات</li>
   <li><strong>مزوّد الذكاء الاصطناعي اللي تختاره</strong> (مثل OpenAI أو Anthropic أو Google)، بمفتاح API حقك</li>
 </ul>
@@ -249,6 +275,7 @@ partial draft (`privacy-terms-file-storage.md`).
   <li><strong>بيانات الحساب والشات بوت</strong> نحتفظ فيها طول ما حسابك شغّال.</li>
   <li><strong>محادثات الشات بوت</strong> نحتفظ فيها طول ما الشات بوت موجود عشان تقدر تراجعها، وتنحذف لما تحذف الشات بوت أو حسابك.</li>
   <li><strong>المستندات وملفات قاعدة المعرفة</strong> تنحذف من التخزين لما تشيلها، أو تحذف المعلومة أو الشات بوت، أو تحذف حسابك.</li>
+  <li><strong>المستندات المتابَعة</strong> وتفاصيلها نحتفظ فيها طول ما المتتبّع موجود. ملف المستند ينحذف لما تحذف المستند، وكل شي ينحذف لما تحذف حسابك. والنسخة اللي اخترتها من الدرايف تنحذف بنفس الطريقة، وما تأثر على الملف الأصلي في الدرايف حقك.</li>
   <li><strong>لما تحذف حسابك</strong>، نحذف بيانات ملفك الشخصي، ومستنداتك، والشات بوتات وكل ملفاتها، وقاعدة المعرفة، والمحادثات، ومفاتيح API، والاشتراكات، والإشعارات، ونخلي حسابك مجهول الهوية.</li>
   <li><strong>الفواتير وسجلات الدفع</strong> نحتفظ فيها بعد حذف الحساب، بعد ما نشيل منها اسمك وبيانات تواصلك، للمدة اللي يفرضها القانون لحفظ السجلات المحاسبية (خمس سنين على الأقل)، وما نستخدمها لأي شي ثاني.</li>
 </ul>
@@ -259,13 +286,14 @@ partial draft (`privacy-terms-file-storage.md`).
   <li><strong>التصحيح:</strong> عدّل بياناتك من ملفك الشخصي.</li>
   <li><strong>التحميل:</strong> حمّل نسخة من بياناتك من الإعدادات ← الأمان ← Download My Data.</li>
   <li><strong>الحذف:</strong> احذف حسابك من الإعدادات ← الأمان. تقدر تحذفه على طول، أو تجدول الحذف: حسابك يظل شغّال، نذكّرك قبلها بيوم، وكل شي ينحذف في اليوم الثامن. وتقدر تلغي الحذف المجدول قبل هالموعد.</li>
-  <li><strong>فك الربط:</strong> افصل YouTube أو Instagram من لوحة التحكم في أي وقت. وتقدر بعد تشيل صلاحية LogicMate من حساب Google حقك من <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>.</li>
+  <li><strong>سحب الصلاحية:</strong> تقدر تشيل أي صلاحية عطيتها لـ LogicMate في أي وقت: لـ Google من <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>، ولحساب Microsoft للعمل أو الدراسة من <a href="https://myapplications.microsoft.com" target="_blank" rel="noopener noreferrer">myapplications.microsoft.com</a>، ولحساب Microsoft الشخصي من <a href="https://account.live.com/consent/Manage" target="_blank" rel="noopener noreferrer">account.live.com/consent/Manage</a>. وقنوات WhatsApp و Instagram للشات بوت تقدر تطفيها من تبويب القنوات في الشات بوت.</li>
   <li><strong>الكوكيز:</strong> غيّر اختيارك من رابط إعدادات الكوكيز تحت في الموقع.</li>
 </ul>
 <p>لأي طلب ثاني، راسلنا على <a href="mailto:hello@logicmate.io">hello@logicmate.io</a> ونرد خلال 30 يوم. ولك الحق بعد تقدّم شكوى لجهة حماية البيانات في بلدك.</p>
 
-<h2>12. بيانات YouTube و Google</h2>
-<p>إذا ربطت قناة YouTube، LogicMate تستخدم خدمات YouTube API عشان ترفع الفيديوهات وتقرأ معلومات القناة الأساسية نيابة عنك. ولما تربط، إنت توافق على <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">شروط خدمة YouTube</a>، واستخدام Google للبيانات تغطيه <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">سياسة خصوصية Google</a>. واستخدام LogicMate للمعلومات اللي توصلها من Google APIs يلتزم بسياسة بيانات مستخدمي خدمات Google API، ومنها شروط الاستخدام المحدود (Limited Use).</p>
+<h2>12. بيانات Google و Microsoft</h2>
+<p>LogicMate تستخدم Google APIs عشان تقدر تدخل بحساب Google وتختار ملفات من Google Drive، وتستخدم Microsoft APIs عشان تختار ملفات من OneDrive و SharePoint. والملفات اللي تختارها نستخدمها بس عشان نضيفها للمتتبّع ونقرا تواريخها؛ ما نستخدمها للإعلانات، وما نبيعها، وما ندرّب فيها نماذج ذكاء اصطناعي، وما نخلي حد يقراها إلا بالقدر اللازم لتشغيل الخدمة، أو للأمان، أو إذا طلب القانون.</p>
+<p>استخدام LogicMate للمعلومات اللي توصلها من Google APIs ونقلها يلتزم بـ <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">سياسة بيانات مستخدمي خدمات Google API</a>، ومنها شروط الاستخدام المحدود (Limited Use). واستخدام Google للبيانات تغطيه <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">سياسة خصوصية Google</a>، واستخدام Microsoft تغطيه <a href="https://privacy.microsoft.com/privacystatement" target="_blank" rel="noopener noreferrer">بيان خصوصية Microsoft</a>.</p>
 
 <h2>13. الأطفال</h2>
 <p>LogicMate خدمة للشركات، وما هي لأي حد عمره أقل من 18 سنة. وما نجمع بيانات الأطفال عن قصد. وما يحق للشركات تستخدم شات بوتات LogicMate عشان تجمع بيانات أطفال إذا القانون ما يسمح.</p>
@@ -517,7 +545,7 @@ partial draft (`privacy-terms-file-storage.md`).
 1. **Legal entity.** Both pages say "LogicMate, Dubai". Once the LLC / trade licence exists, put the registered legal name and address in section 15 (Privacy) and section 19 (Terms), and in `billing/invoice-issuer.ts`.
 2. **Governing law (Terms §17).** Written as Dubai / UAE law and Dubai courts. Confirm with your lawyer (some companies choose DIFC courts or arbitration instead).
 3. **Invoice retention (Privacy §10).** Written as "at least five years". UAE tax records are commonly kept 5 years (longer with VAT registration); confirm with your accountant.
-4. **Provider list (Privacy §6).** Matches what the code uses today: Cloudflare, MongoDB Atlas, Railway, Vercel, Resend, Sentry, Google (sign-in, YouTube, Analytics), Meta, the customer's chosen AI provider. Update it if you add or change one.
+4. **Provider list (Privacy §6).** Matches what the code uses today: Cloudflare, MongoDB Atlas, Railway, Vercel, Resend, Sentry, Google (sign-in, Google Drive picker, Analytics), Microsoft (OneDrive/SharePoint picker), Meta, the customer's chosen AI provider. Update it if you add or change one.
 5. **Cookie Policy page.** Make sure it also says analytics (Google Analytics) runs only after consent, matching Privacy §9.
 6. **Refund Policy page.** It still says "All LogicMate subscriptions begin with a 30-day free trial … modules are automatically paused" — that matches; and the 7-day money-back guarantee referenced in Terms §6 is defined there.
 7. **Old text replaced.** The current pages still say account deletion is "7 working days" and list only MongoDB Atlas and Vercel as providers; these drafts replace both with what the platform does now (instant or scheduled day-8 deletion; full provider list).

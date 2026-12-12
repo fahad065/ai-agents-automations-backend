@@ -747,6 +747,44 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$set:{"plan.tier":"basic"}})`);
   }, page);
 
+  section = 'Sign up from the pricing card';
+  await step('logged out: Pro → sign up → trial on Pro → set-up page asks for an AI key', async () => {
+    const ctx = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+    const p = await ctx.newPage();
+    const NEW = { first: 'Nadia', last: 'Fresh', email: `fresh.${stamp}@tracker.test`, password: 'Fresh@12345' };
+    await p.goto(`${FE}/automations/document-expiry-tracker`, { waitUntil: 'networkidle' });
+    await p.getByTestId('start-pro').scrollIntoViewIfNeeded();
+    await p.getByTestId('start-pro').click();
+    await p.waitForURL(/\/auth\/signup\?redirect=/, { timeout: 15000 });
+    ok('Pro card sends a visitor to sign up, carrying the plan', decodeURIComponent(p.url()).includes('/automations/document-expiry-tracker?autostart=1&tier=pro'), p.url());
+    await p.locator('#firstName').fill(NEW.first);
+    await p.locator('#lastName').fill(NEW.last);
+    await p.locator('#email').fill(NEW.email);
+    await p.locator('#password').fill(NEW.password);
+    await p.locator('#confirm').fill(NEW.password);
+    await p.locator('form button[type=submit]').click();
+    await p.waitForURL(/\/dashboard\/modules\/[a-f0-9]{24}/, { timeout: 30000 });
+    const sid = p.url().match(/modules\/([a-f0-9]{24})/)[1];
+    const row = JSON.parse(mongo(`JSON.stringify(db.userservices.findOne({_id:ObjectId("${sid}")}))`));
+    const newId = mongo(`db.users.findOne({email:"${NEW.email}"})._id.toString()`);
+    ok('after sign-up the free trial starts by itself, on Pro, for the new account', row.status === 'trial' && row.plan?.tier === 'pro' && String(row.userId) === newId, JSON.stringify({ status: row.status, tier: row.plan?.tier }));
+    const dlg = p.getByRole('dialog');
+    await dlg.waitFor({ timeout: 15000 });
+    ok('the service page opens the "add your AI key" dialog (no key yet)', /needs one of your own AI keys/.test(await dlg.innerText()));
+    await p.screenshot({ path: path.join(SHOTS, 'tracker-signup-key-prompt.png') });
+    await dlg.getByRole('button', { name: 'Not now' }).click();
+    await p.reload({ waitUntil: 'networkidle' });
+    await sleep(800);
+    ok('…only once (not again on reload)', !(await p.getByRole('dialog').isVisible().catch(() => false)));
+    // Signed in already and the service is on the account: the card opens it.
+    await p.goto(`${FE}/automations/document-expiry-tracker`, { waitUntil: 'networkidle' });
+    await p.getByTestId('start-basic').scrollIntoViewIfNeeded();
+    await p.getByTestId('start-basic').click();
+    await p.waitForURL(new RegExp(`/dashboard/modules/${sid}`), { timeout: 15000 });
+    ok('signed in + already subscribed: the card opens the existing service', mongo(`db.userservices.countDocuments({userId:ObjectId("${newId}"),isDeleted:{$ne:true}})`) === '1');
+    await ctx.close();
+  }, page);
+
   section = 'Mobile';
   await step('390px', async () => {
     await page.setViewportSize({ width: 390, height: 844 });

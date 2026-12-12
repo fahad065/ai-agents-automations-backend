@@ -1522,3 +1522,7 @@ OpenAI returned 404 for `gpt-5-mini` on the owner's account (no access to that m
 
 ## 2026-12-12 — Microsoft app registered; publisher verification postponed
 Owner registered the OneDrive/SharePoint app (Default Directory, knowledgetruth2023), verified publisher domain logicmate.io (Vercel apex redirect paused during the check). Publisher verification needs a registered business in Partner Center — skipped until LogicMate is registered; work/school tenants need a one-time admin approval meanwhile.
+
+## 2026-12-12 — Admin emails trimmed; sign-up from pricing for agents/automations
+- No hard-coded address anywhere. `notifyUserAndAdmin` (API key added/removed, old agent events) emailed "[Admin Alert]" to every `role:'admin'` user — the owner's personal account is an admin, so each key added sent them a mail. That email branch is removed; admins keep the dashboard notification. Money/customer alerts still go to `ADMIN_NOTIFY_EMAIL` (hello@logicmate.io on Railway). A trial-started email goes to whoever subscribed (an admin subscribing from their own account gets it).
+- Frontend: agent/automation Basic/Pro cards now work like chatbots — logged out → signup with `?redirect=<page>?autostart=1&tier=X` → trial starts by itself on that tier → service page, which opens the add-AI-key dialog once when the owner has no usable key (`use-start-trial.ts`, `AiKeyCard`). Tracker e2e gained a "Sign up from the pricing card" section.

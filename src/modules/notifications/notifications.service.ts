@@ -97,18 +97,10 @@ export class NotificationsService {
           ).catch(() => {});
         }
       }
-    } else {
-      // Always alert admin
-      const user = await this.userModel.findById(userId).select('email name').lean();
-      for (const admin of admins) {
-        if (admin._id.toString() === userId) continue;
-        await this.emailService.sendEmail(
-          (admin as any).email,
-          `[Admin Alert] ${dto.title}`,
-          this.simpleTemplate((admin as any).name, `User: ${(user as any)?.name} (${(user as any)?.email})\n\n${dto.message}`),
-        ).catch(() => {});
-      }
     }
+    // No email to admins otherwise: routine events (API key added/removed…) only
+    // show as a dashboard notification for them (owner decision 2026-12-12 —
+    // every admin account was getting an "[Admin Alert]" email for each key).
   }
 
   // ─── Event helpers ────────────────────────────────────────────

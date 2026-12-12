@@ -650,26 +650,26 @@ export class DocumentTrackerService implements OnModuleInit {
 
   // ── AI reading (Python job 'document_read', customer's own key) ─────────
 
-  // Picks the owner's first AI key (OpenAI, Claude, Gemini) and hands the
-  // file to the Python service. Never fails the upload: without a key or
-  // when reading is off, the document simply waits for the details by hand.
+  // Hands the file to the Python service with the owner's AI keys, in the
+  // order to try them: the key picked on the Overview tab first (Automatic:
+  // OpenAI → Claude → Gemini), then the owner's other keys as fallbacks — if
+  // one provider can't read it (no usable model, key refused, out of credit),
+  // the next key is used. Never fails the upload: without any key, or when
+  // reading is off, the document simply waits for the details by hand.
   async startRead(row: PipelineUserServiceDocument, item: TrackedItemDocument) {
     const ownerId = String(row.userId);
-    let provider = '';
-    let key = '';
-    // The provider the customer picked for this tracker (Overview → AI key),
-    // or the first key on file (OpenAI → Claude → Gemini) on Automatic.
     const chosen = AI_PROVIDERS.includes((row.config as any)?.aiProvider) ? (row.config as any).aiProvider : null;
-    for (const p of chosen ? [chosen] : AI_PROVIDERS) {
-      try { key = await this.apiKeys.getDecryptedKey(ownerId, p); provider = p; break; } catch { /* next */ }
+    const order = chosen ? [chosen, ...AI_PROVIDERS.filter((p) => p !== chosen)] : [...AI_PROVIDERS];
+    const keys: Record<string, string> = {};
+    for (const p of order) {
+      try { keys[p] = await this.apiKeys.getDecryptedKey(ownerId, p); } catch { /* not on file */ }
     }
-    if (!key) {
-      const names: Record<string, string> = { openai: 'OpenAI', anthropic: 'Claude', gemini: 'Gemini' };
+    const providers = order.filter((p) => keys[p]);
+    const provider = providers[0] || '';
+    if (!provider) {
       await this.itemModel.updateOne({ _id: item._id }, { $set: {
         extractionStatus: 'no_key',
-        extractionError: chosen
-          ? `This tracker is set to use ${names[chosen]}, but there's no ${names[chosen]} key under API Keys — add it, or pick another key on the Overview tab.`
-          : 'Add an OpenAI, Claude or Gemini key under API Keys to read files automatically — or enter the dates by hand.',
+        extractionError: 'Add an OpenAI, Claude or Gemini key under API Keys to read files automatically — or enter the dates by hand.',
       } });
       return;
     }
@@ -686,8 +686,8 @@ export class DocumentTrackerService implements OnModuleInit {
     try {
       await axios.post(`${pythonUrl.replace(/\/+$/, '')}/jobs/run`, {
         job_type: READ_JOB_TYPE, run_id: runId, user_id: ownerId, userservice_id: String(row._id),
-        settings: { file_name: item.fileName, content_type: item.contentType, provider, today: this.today(row) },
-        keys: { [provider]: key },
+        settings: { file_name: item.fileName, content_type: item.contentType, provider, providers, today: this.today(row) },
+        keys,
       }, { headers: { 'Content-Type': 'application/json', 'x-pipeline-secret': secret }, timeout: 15000 });
     } catch (err: any) {
       const reason = err?.response?.data?.detail || err?.message || 'unreachable';

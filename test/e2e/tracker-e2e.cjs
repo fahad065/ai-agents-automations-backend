@@ -383,17 +383,19 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     ok('Overview warns there is no Gemini key and offers to add one', /no Gemini key/.test(await page.getByTestId('ai-key-missing').innerText())
       && (await page.getByRole('button', { name: 'Add Gemini key' }).count()) === 1);
 
-    // A new file is not sent to Claude when the service is set to Gemini.
+    // Set to Gemini but there's no Gemini key → the owner's other key (Claude) reads it instead.
     const buf = pdf(['TITLE:Vehicle insurance  ', `EXPIRY:${iso(80)}  `]);
     const sign = await api(ownerTok, 'POST', '/uploads', { purpose: 'tracker-document', serviceId: id, contentType: 'application/pdf', size: buf.length, name: 'van-insurance.pdf' });
     await fetch(sign.data.uploadUrl, { method: 'PUT', headers: sign.data.headers || {}, body: buf });
     const aiBefore = calls().filter((c) => c.kind === 'ai').length;
     const add = await api(ownerTok, 'POST', T('/items'), { key: sign.data.key, name: 'van-insurance.pdf' });
     const itemId = (add.data?.data || add.data)._id;
-    await sleep(1500);
-    const waiting = items(`{_id:ObjectId("${itemId}")}`)[0];
-    ok('set to Gemini without a Gemini key → not read, clear message', waiting.extractionStatus === 'no_key' && /set to use Gemini/.test(waiting.extractionError || '')
-      && calls().filter((c) => c.kind === 'ai').length === aiBefore, waiting.extractionError);
+    for (let i = 0; i < 40; i++) { const st = items(`{_id:ObjectId("${itemId}")}`)[0]?.extractionStatus; if (st && st !== 'pending') break; await sleep(1000); }
+    const fellBack = items(`{_id:ObjectId("${itemId}")}`)[0];
+    const fbCall = calls().filter((c) => c.kind === 'ai').slice(aiBefore);
+    ok('set to Gemini without a Gemini key → read with the owner\'s other key (Claude)', fellBack.extractionStatus === 'done' && fellBack.expiryDate === iso(80)
+      && fbCall.length === 1 && fbCall[0].provider === 'anthropic' && fbCall[0].key === CLAUDE_KEY && fellBack.extracted?.provider === 'anthropic',
+      `${fellBack.extractionStatus} ${fellBack.extractionError || ''} ${fbCall.map((c) => c.provider)}`);
 
     await api(ownerTok, 'PATCH', `/userservices/${id}`, { aiProvider: 'anthropic' });
     const again = await api(ownerTok, 'POST', T(`/items/${itemId}/read`));

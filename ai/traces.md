@@ -1519,3 +1519,6 @@ Tracker Upload menu now always shows: this computer, a folder, Google Drive, One
 
 ## 2026-12-12 — Tracker AI reading: automatic model choice + fallback to the owner's other keys
 OpenAI returned 404 for `gpt-5-mini` on the owner's account (no access to that model). Python `app/ai.py` now lists the models the key can use when the configured one is unavailable (OpenAI/Anthropic/Gemini model-list APIs), skips non-document models, ranks by preference and remembers the working one per key hash for an hour; older Claude models get plain-JSON requests. Owner then asked to also fall back across keys: `startRead()` sends every AI key the owner has (chosen first), `document_read` tries them in turn and records which provider/model read the file. Overview AI-key card explains the fallback for the tracker.
+
+## 2026-12-12 — Microsoft app registered; publisher verification postponed
+Owner registered the OneDrive/SharePoint app (Default Directory, knowledgetruth2023), verified publisher domain logicmate.io (Vercel apex redirect paused during the check). Publisher verification needs a registered business in Partner Center — skipped until LogicMate is registered; work/school tenants need a one-time admin approval meanwhile.

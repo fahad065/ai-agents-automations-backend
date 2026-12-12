@@ -768,14 +768,15 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     const row = JSON.parse(mongo(`JSON.stringify(db.userservices.findOne({_id:ObjectId("${sid}")}))`));
     const newId = mongo(`db.users.findOne({email:"${NEW.email}"})._id.toString()`);
     ok('after sign-up the free trial starts by itself, on Pro, for the new account', row.status === 'trial' && row.plan?.tier === 'pro' && String(row.userId) === newId, JSON.stringify({ status: row.status, tier: row.plan?.tier }));
-    const dlg = p.getByRole('dialog');
+    const dlg = p.getByRole('dialog').filter({ hasText: 'needs one of your own AI keys' });
     await dlg.waitFor({ timeout: 15000 });
+    ok('…exactly one such dialog', (await p.getByRole('dialog').count()) === 1, String(await p.getByRole('dialog').count()));
     ok('the service page opens the "add your AI key" dialog (no key yet)', /needs one of your own AI keys/.test(await dlg.innerText()));
     await p.screenshot({ path: path.join(SHOTS, 'tracker-signup-key-prompt.png') });
     await dlg.getByRole('button', { name: 'Not now' }).click();
     await p.reload({ waitUntil: 'networkidle' });
     await sleep(800);
-    ok('…only once (not again on reload)', !(await p.getByRole('dialog').isVisible().catch(() => false)));
+    ok('…only once (not again on reload)', (await p.getByRole('dialog').count()) === 0);
     // Signed in already and the service is on the account: the card opens it.
     await p.goto(`${FE}/automations/document-expiry-tracker`, { waitUntil: 'networkidle' });
     await p.getByTestId('start-basic').scrollIntoViewIfNeeded();

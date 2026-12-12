@@ -544,7 +544,7 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     const backendLeak = [];
     await page.route('https://accounts.google.com/gsi/client', (r) => r.fulfill({ contentType: 'text/javascript', body: `
       window.google = window.google || {};
-      google.accounts = { oauth2: { initTokenClient: (cfg) => ({ requestAccessToken: () => { window.__gsi = { client_id: cfg.client_id, scope: cfg.scope }; setTimeout(() => cfg.callback({ access_token: '${GTOKEN}', expires_in: 3600 }), 20); } }) } };` }));
+      google.accounts = { oauth2: { initTokenClient: (cfg) => ({ requestAccessToken: () => { window.__gsi = { client_id: cfg.client_id, scope: cfg.scope, include_granted_scopes: cfg.include_granted_scopes }; setTimeout(() => cfg.callback({ access_token: '${GTOKEN}', expires_in: 3600 }), 20); } }) } };` }));
     await page.route('https://apis.google.com/js/api.js', (r) => r.fulfill({ contentType: 'text/javascript', body: `
       window.gapi = { load: (name, o) => {
         function View() {} ['setIncludeFolders','setSelectFolderEnabled','setMimeTypes','setMode','setEnableDrives'].forEach((m) => { View.prototype[m] = function () { return this; }; });
@@ -597,7 +597,7 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     }
     const gsi = await page.evaluate(() => window.__gsi);
     const picker = await page.evaluate(() => window.__picker);
-    ok('asks Google only for drive.file (files the customer picks)', gsi?.scope === 'https://www.googleapis.com/auth/drive.file', JSON.stringify(gsi));
+    ok('asks Google only for drive.file (files the customer picks), without old permissions merged in', gsi?.scope === 'https://www.googleapis.com/auth/drive.file' && gsi?.include_granted_scopes === false, JSON.stringify(gsi));
     ok('picker gets the site\'s API key and app id, up to 100 files', picker?.key && picker?.appId && picker?.max === 100, JSON.stringify(picker));
     const got = items(`{userserviceId:ObjectId("${id}"),fileName:{$in:["vehicle-registration.pdf","Office lease.pdf"]}}`);
     const reg = got.find((x) => x.fileName === 'vehicle-registration.pdf');

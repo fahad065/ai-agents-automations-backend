@@ -627,6 +627,7 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
     const seen = { authorize: [], token: [], pickerForm: [], pickerAuth: [], graph: [], dl: [] };
     const nonces = {};
+    const consented = new Set();   // SharePoint permission: only after the customer OKs it (2nd click)
     const tenantOf = (url) => (url.includes('/consumers/') ? CONS_TID : WORK_TID);
     const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
     await ctx.route('https://login.microsoftonline.com/**', async (r) => {
@@ -638,6 +639,7 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
       if (url.includes('/oauth2/v2.0/authorize')) {
         const q = new URL(url).searchParams;
         seen.authorize.push({ tenant: t, scope: q.get('scope'), client_id: q.get('client_id'), redirect_uri: q.get('redirect_uri') });
+        if (/sharepoint\.com/.test(q.get('scope') || '')) consented.add('sharepoint');
         const tid = tenantOf(url); nonces[tid] = q.get('nonce');
         const resp = new URLSearchParams({ code: 'fake-code-' + tid.slice(0, 4), state: q.get('state'), client_info: b64({ uid: 'user-1', utid: tid }), session_state: 'ss' });
         const sep = q.get('response_mode') === 'query' ? '?' : '#';
@@ -648,6 +650,8 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
         const tid = tenantOf(url);
         const scope = f.get('scope') || '';
         seen.token.push({ tenant: t, grant: f.get('grant_type'), scope });
+        if (/contoso-my\.sharepoint\.com/.test(scope) && f.get('grant_type') === 'refresh_token' && !consented.has('sharepoint'))
+          return r.fulfill({ status: 400, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: 'invalid_grant', suberror: 'consent_required', error_description: 'AADSTS65001: The user has not consented.', error_codes: [65001] }) });
         const now = Math.floor(Date.now() / 1000);
         const idt = `${b64({ alg: 'none', typ: 'JWT' })}.${b64({ aud: CID, iss: `https://login.microsoftonline.com/${tid}/v2.0`, tid, oid: 'user-1', sub: 'sub-1', name: 'Maya Operations', preferred_username: tid === CONS_TID ? 'maya@outlook.com' : 'maya@contoso.com', nonce: nonces[tid], iat: now, nbf: now, exp: now + 3600, ver: '2.0' })}.sig`;
         const at = 'AT|' + scope.split(' ').filter((x) => !/^(openid|profile|offline_access)$/.test(x)).join(',');
@@ -663,7 +667,7 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
         if (m.type === 'activate') send('authenticate', { type: 'SharePoint', resource: location.origin });
         if (m.type === 'result' && m.data && m.data.result === 'token') { fetch('/__report', { method: 'POST', body: JSON.stringify({ token: m.data.token, opts }) }).finally(() => send('pick', { items: ${JSON.stringify(items)} })); }
       };
-      window.opener.postMessage({ type: 'initialize', channelId: opts.messaging.channelId }, opts.messaging.origin, [ch.port2]);
+      (window.opener || window.parent).postMessage({ type: 'initialize', channelId: opts.messaging.channelId }, opts.messaging.origin, [ch.port2]);
     </script></body></html>`;
     const workItems = [
       { id: 'w1', name: 'insurance-policy.pdf', size: 900, parentReference: { driveId: 'drv-work' }, '@sharePoint.endpoint': 'https://contoso-my.sharepoint.com/_api/v2.0' },
@@ -701,11 +705,16 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     await page.goto(`${FE}/dashboard/modules/${id}?tab=documents`, { waitUntil: 'networkidle' });
 
     // Work / school: OneDrive for Business + SharePoint
-    for (let attempt = 0; attempt < 2 && !seen.pickerForm.some((f) => f.url.includes('sharepoint')); attempt++) {
+    let workClicks = 0;
+    for (let attempt = 0; attempt < 3 && !seen.pickerForm.some((f) => f.url.includes('sharepoint')); attempt++) {
+      workClicks++;
       await page.getByTestId('tracker-upload').click();
       await page.getByTestId('tracker-upload-ms-work').click();
       await sleep(2500);
     }
+    ok('work: first click signs in; Microsoft\'s extra OK is asked on the next click, then the picker opens in a panel on the page',
+      workClicks === 2 && seen.authorize.filter((a) => a.tenant === 'organizations').length === 2 && seen.authorize.some((a) => /contoso-my\.sharepoint\.com/.test(a.scope || '')),
+      `${workClicks} clicks; ${seen.authorize.map((a) => a.scope).join(' | ')}`);
     const work = await waitRead(['insurance-policy.pdf']);
     const w = work[0];
     ok('work: Microsoft sign-in asks only for read access (User.Read, Files.Read.All)', seen.authorize.some((a) => a.tenant === 'organizations' && /Files\.Read\.All/.test(a.scope) && !/Write/i.test(a.scope) && a.client_id === CID && /\/auth\/microsoft-popup$/.test(a.redirect_uri)), JSON.stringify(seen.authorize));
@@ -717,12 +726,15 @@ const pdf = (lines) => Buffer.from(`%PDF-1.4\n${lines.join('\n')}\n%%EOF\n`);
     ok('work: a file over 25 MB is skipped before downloading', !seen.dl.includes('wbig') && !seen.graph.some((g) => g.path.includes('wbig')) && items(`{fileName:"huge-plan.pdf"}`).length === 0);
 
     // Personal OneDrive (outlook.com / hotmail accounts)
-    for (let attempt = 0; attempt < 2 && !seen.pickerForm.some((f) => f.url.includes('onedrive.live.com')); attempt++) {
+    let personalClicks = 0;
+    for (let attempt = 0; attempt < 3 && !seen.pickerForm.some((f) => f.url.includes('onedrive.live.com')); attempt++) {
+      personalClicks++;
       await page.getByTestId('tracker-upload').click();
       await page.getByTestId('tracker-upload-ms-personal').click();
       await sleep(2500);
     }
     const pers = (await waitRead(['passport-scan.pdf']))[0];
+    ok('personal: one click — the OneDrive permission is asked in the same sign-in', personalClicks === 1, `${personalClicks} clicks`);
     ok('personal: sign-in on the consumers authority, read-only', seen.authorize.some((a) => a.tenant === 'consumers' && /Files\.Read\b/.test(a.scope) && !/Write/i.test(a.scope)), JSON.stringify(seen.authorize.map((a) => a.tenant + ':' + a.scope)));
     ok('personal: picker opened at onedrive.live.com/picker with a OneDrive.ReadOnly token', seen.pickerForm.some((f) => f.url === 'https://onedrive.live.com/picker' && /OneDrive\.ReadOnly/.test(f.token || '')), JSON.stringify(seen.pickerForm.map((f) => f.url + ' ' + f.token)));
     ok('personal: picked PDF imported and read', pers?.title === 'Passport' && pers.expiryDate === iso(400), JSON.stringify(pers && { t: pers.title, e: pers.expiryDate, x: pers.extractionError }));

@@ -17,6 +17,7 @@ import { EmailService } from '../email/email.service';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentTrackerService } from '../document-tracker/document-tracker.service';
+import { PaymentRemindersService } from '../payment-reminders/payment-reminders.service';
 
 export type DeletionMode = 'instant' | 'scheduled';
 
@@ -44,6 +45,7 @@ export class AccountDeletionService {
     private documentsService: DocumentsService,
     private storage: StorageService,
     private trackerService: DocumentTrackerService,
+    private paymentsService: PaymentRemindersService,
   ) {}
 
   // ─── Request / cancel ──────────────────────────────────────
@@ -187,6 +189,14 @@ export class AccountDeletionService {
     tsheet.addRow(['Name', 'Category', 'Holder', 'Holder email', 'Number', 'Issuer', 'Issue date', 'Expiry date', 'Renewal date', 'Notice days', 'Status', 'File', 'Added']);
     tracked.forEach((t: any) => tsheet.addRow([t.title, t.category, t.holderName, t.holderEmail, t.documentNumber, t.issuer, t.issueDate, t.expiryDate, t.renewalDate, t.noticeDays, t.status, t.fileName ? `${t.fileName} (stored privately — open it from the tracker)` : '', t.createdAt]));
 
+    const pay = await this.paymentsService.exportForUser(userId);
+    const isheet = wb.addWorksheet('Invoices');
+    isheet.addRow(['Type', 'Customer / supplier', 'Invoice number', 'Currency', 'Amount', 'Paid', 'Issue date', 'Due date', 'Status', 'Paid on', 'File', 'Added']);
+    pay.invoices.forEach((i: any) => isheet.addRow([i.direction === 'pay' ? 'To pay' : 'To collect', i.partyName, i.invoiceNumber, i.currency, i.amount, i.amountPaid, i.issueDate, i.dueDate, i.status, i.paidAt, i.fileName ? `${i.fileName} (stored privately — open it from the service)` : '', i.createdAt]));
+    const csheet = wb.addWorksheet('Invoice Customers');
+    csheet.addRow(['Name', 'Email', 'CC', 'Phone', 'Language', 'Unsubscribed', 'Bounced', 'Notes']);
+    pay.customers.forEach((c: any) => csheet.addRow([c.name, c.email, c.ccEmail, c.phone, c.language, c.optedOut ? 'yes' : 'no', c.bounced ? 'yes' : 'no', c.notes]));
+
     const logs = wb.addWorksheet('Activity Log');
     logs.addRow(['Action', 'Module', 'Description', 'Date']);
     activityLogs.forEach((l: any) => logs.addRow([l.action, l.entityType, l.description, l.createdAt]));
@@ -293,6 +303,8 @@ export class AccountDeletionService {
       this.documentsService.purgeAllForUser(uid.toString()),
       // Document tracker entries and their files.
       this.trackerService.purgeForUser(uid.toString()),
+      // Invoice & Payment Reminders invoices, customers and files (and logo).
+      this.paymentsService.purgeForUser(uid.toString()),
       // Every chatbot's uploaded knowledge-base photos and PDFs.
       ...chatbotIds.map((id: Types.ObjectId) => this.storage.deletePrefix('public', `chatbots/${id.toString()}/`)),
     ]);

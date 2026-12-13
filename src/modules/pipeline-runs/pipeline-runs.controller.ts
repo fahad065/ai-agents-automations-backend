@@ -1,5 +1,7 @@
 import { ModuleRef } from '@nestjs/core';
 import { DocumentTrackerService } from '../document-tracker/document-tracker.service';
+import { PaymentRemindersService } from '../payment-reminders/payment-reminders.service';
+import { INVOICE_READ_RUN_PREFIX } from '../payment-reminders/payment-rules';
 import {
     Controller, Get, Post, Patch, Delete,
     Param, Query, Body, Req, UseGuards,
@@ -28,6 +30,10 @@ import { Public } from '../auth/decorators/public.decorator';
 
     private tracker(): DocumentTrackerService {
       return this.moduleRef.get(DocumentTrackerService, { strict: false });
+    }
+
+    private payments(): PaymentRemindersService {
+      return this.moduleRef.get(PaymentRemindersService, { strict: false });
     }
   
     // Get active run for current user — used to restore UI after page refresh
@@ -120,23 +126,26 @@ import { Public } from '../auth/decorators/public.decorator';
         result?: Record<string, any>;
       }
     ) {
-      // Document reads (tracker) hand their result to the tracker and are
-      // quiet: a folder of 100 files must not send 100 emails.
-      const quiet = String(runId).startsWith('docread_');
+      // File reads (tracker documents, invoices) hand their result to their
+      // service and are quiet: a folder of 100 files must not send 100 emails.
+      const isInvoice = String(runId).startsWith(INVOICE_READ_RUN_PREFIX);
+      const quiet = String(runId).startsWith('docread_') || isInvoice;
       if (body.status === 'completed' || body.status === 'complete') {
         await this.service.complete(runId, {
           resultUrl: typeof body.resultUrl === 'string' && /^https:\/\//.test(body.resultUrl) ? body.resultUrl.slice(0, 1000) : undefined,
           title: typeof body.title === 'string' ? body.title.slice(0, 200) : undefined,
           totalCost: Math.max(0, Number(body.totalCost) || 0),
         });
-        if (quiet) await this.tracker().applyExtraction(runId, body.result);
+        if (isInvoice) await this.payments().applyExtraction(runId, body.result);
+        else if (quiet) await this.tracker().applyExtraction(runId, body.result);
         else setImmediate(() => this.notifyRunFinished(runId, true));
         return { ok: true };
       }
       if (body.status === 'failed') {
         const msg = String(body.errorMessage || 'Unknown error').slice(0, 500);
         await this.service.fail(runId, msg);
-        if (quiet) await this.tracker().failExtraction(runId, msg);
+        if (isInvoice) await this.payments().failExtraction(runId, msg);
+        else if (quiet) await this.tracker().failExtraction(runId, msg);
         else setImmediate(() => this.notifyRunFinished(runId, false, msg));
         return { ok: true };
       }

@@ -7,7 +7,7 @@ const old = new Date(NOW - 2 * 24 * 3600 * 1000);
 const fresh = new Date(NOW - 2 * 3600 * 1000);
 const lean = (rows: any[]) => ({ select: () => ({ lean: async () => rows }) });
 
-function make(objects: Record<string, { key: string; lastModified: Date }[]>, rows: { kb?: any[]; services?: any[]; docs?: any[]; tracked?: any[] } = {}) {
+function make(objects: Record<string, { key: string; lastModified: Date }[]>, rows: { kb?: any[]; services?: any[]; docs?: any[]; tracked?: any[]; invoices?: any[] } = {}) {
   const storage: any = {
     isConfigured: () => true,
     listObjects: jest.fn(async (_kind: string, prefix: string) => objects[prefix] || []),
@@ -19,6 +19,7 @@ function make(objects: Record<string, { key: string; lastModified: Date }[]>, ro
     { find: () => lean(rows.services || []) } as any,
     { find: () => lean(rows.docs || []) } as any,
     { find: () => lean(rows.tracked || []) } as any,
+    { find: () => lean(rows.invoices || []) } as any,
   );
   return { svc, storage };
 }

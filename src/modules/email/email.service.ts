@@ -3,6 +3,17 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { escapeHtml, safeEmail } from './escape-html';
 import * as Sentry from '@sentry/nestjs';
+import { fmtMoney } from './payment-emails';
+
+export interface PaymentDigestLine {
+  direction: 'collect' | 'pay';
+  partyName: string;
+  invoiceNumber: string;
+  balance: number;
+  currency: string;
+  dueDate: string;
+  daysLeft: number;
+}
 
 export interface TrackerReminderLine {
   title: string;
@@ -1074,6 +1085,120 @@ export class EmailService {
       </div>
     `);
     await this.send(to.email, `📊 Your monthly document report — ${data.month}`, html);
+  }
+
+
+  // ── Invoice & Payment Reminders ───────────────────────────
+
+  // An email a business sends to its own customer, through our sending
+  // subdomain (PAYMENT_REMINDERS_FROM). Returns Resend's id (bounce and
+  // complaint webhooks are matched on it), or null if it didn't go.
+  async sendExternal(o: {
+    from: string; to: string; cc?: string; replyTo: string; subject: string; html: string; text: string;
+    headers?: Record<string, string>;
+  }): Promise<string | null> {
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: o.from, to: [o.to], ...(o.cc ? { cc: [o.cc] } : {}), reply_to: o.replyTo,
+          subject: o.subject.replace(/[\r\n]+/g, ' ').slice(0, 200), html: o.html, text: o.text, ...(o.headers ? { headers: o.headers } : {}),
+        }),
+      });
+      if (!res.ok) throw new Error(`Resend API error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      const body: any = await res.json().catch(() => ({}));
+      this.logger.log(`[Email] ✓ Customer reminder "${o.subject.slice(0, 60)}"`);
+      return String(body?.id || '') || 'sent';
+    } catch (e: any) {
+      this.logger.error(`[Email] Customer reminder failed: ${e.message}`);
+      Sentry.captureException(e, { tags: { area: 'payment_reminder_email' } });
+      return null;
+    }
+  }
+
+  private paymentLineHtml(l: PaymentDigestLine): string {
+    const late = l.daysLeft < 0;
+    const when = late ? `${-l.daysLeft} day${l.daysLeft === -1 ? '' : 's'} overdue` : l.daysLeft === 0 ? 'due today' : `due in ${l.daysLeft} day${l.daysLeft === 1 ? '' : 's'}`;
+    return `<tr>
+      <td style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.06);color:#e5e5e5;font-size:14px;">
+        <span style="font-size:11px;font-weight:700;color:${l.direction === 'pay' ? '#f59e0b' : '#22c55e'};text-transform:uppercase;">${l.direction === 'pay' ? 'To pay' : 'To collect'}</span><br>
+        ${escapeHtml(l.partyName || '—')}${l.invoiceNumber ? ` <span style="color:#737373;">· ${escapeHtml(l.invoiceNumber)}</span>` : ''}</td>
+      <td style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.06);text-align:right;white-space:nowrap;font-size:14px;">
+        <span style="color:#e5e5e5;font-weight:600;">${escapeHtml(fmtMoney(l.balance, l.currency))}</span><br>
+        <span style="font-size:12px;color:${late ? '#f87171' : '#a3a3a3'};">${escapeHtml(l.dueDate)} · ${when}</span></td>
+    </tr>`;
+  }
+
+  // The owner's list: invoices due soon and overdue (both directions).
+  async sendPaymentOwnerDigest(
+    to: { name: string; email: string },
+    d: { serviceName: string; lines: PaymentDigestLine[]; more: number; needsReview: number; answers: number; link: string },
+  ): Promise<void> {
+    const overdue = d.lines.filter((l) => l.daysLeft < 0).length;
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <div style="font-size:40px;margin-bottom:10px;text-align:center;">🧾</div>
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 6px;text-align:center;">${overdue ? 'Invoices need your attention' : 'Invoices coming due'}</h1>
+        <p style="color:#737373;font-size:13px;margin:0 0 22px;text-align:center;">From "${escapeHtml(d.serviceName)}".</p>
+        <table width="100%" cellpadding="0" cellspacing="0">${d.lines.map((l) => this.paymentLineHtml(l)).join('')}</table>
+        ${d.more ? `<p style="color:#737373;font-size:12px;margin:12px 0 0;">…and ${d.more} more.</p>` : ''}
+        ${d.needsReview || d.answers ? `<p style="color:#a3a3a3;font-size:13px;margin:18px 0 0;">${[d.needsReview ? `${d.needsReview} invoice${d.needsReview === 1 ? '' : 's'} waiting for you to check` : '', d.answers ? `${d.answers} customer answer${d.answers === 1 ? '' : 's'} to look at` : ''].filter(Boolean).join(' · ')}.</p>` : ''}
+        <div style="text-align:center;margin-top:24px;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open your invoices →</a></div>
+        <p style="color:#525252;font-size:12px;margin:18px 0 0;text-align:center;">Tip: press "Remind" on an invoice to send your customer a ready-made message from your own email or WhatsApp.</p>
+      </div>
+    `);
+    const subject = overdue
+      ? `⚠️ ${overdue} invoice${overdue === 1 ? '' : 's'} overdue — ${d.lines.length} need attention`
+      : `🧾 ${d.lines.length} invoice${d.lines.length === 1 ? '' : 's'} coming due`;
+    await this.send(to.email, subject, html);
+  }
+
+  // Weekly summary (every plan) and monthly report (Pro): totals per currency.
+  async sendPaymentSummary(
+    to: { name: string; email: string },
+    d: { kind: 'weekly' | 'monthly'; serviceName: string; period: string; rows: { currency: string; toCollect: number; overdue: number; collected: number; toPay: number }[]; overdueLines: PaymentDigestLine[]; needsReview: number; link: string },
+  ): Promise<void> {
+    const rows = d.rows.map((r) => `<tr>
+      <td style="padding:8px 0;color:#e5e5e5;font-weight:700;">${escapeHtml(r.currency)}</td>
+      <td style="padding:8px 0;color:#e5e5e5;text-align:right;">${escapeHtml(fmtMoney(r.toCollect, r.currency))}</td>
+      <td style="padding:8px 0;color:${r.overdue ? '#f87171' : '#a3a3a3'};text-align:right;">${escapeHtml(fmtMoney(r.overdue, r.currency))}</td>
+      <td style="padding:8px 0;color:#22c55e;text-align:right;">${escapeHtml(fmtMoney(r.collected, r.currency))}</td>
+      <td style="padding:8px 0;color:#f59e0b;text-align:right;">${escapeHtml(fmtMoney(r.toPay, r.currency))}</td></tr>`).join('');
+    const th = (t: string, right = true) => `<th style="padding:6px 0;color:#737373;font-size:11px;text-transform:uppercase;text-align:${right ? 'right' : 'left'};">${t}</th>`;
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 6px;">${d.kind === 'weekly' ? 'Your week in invoices' : 'Monthly invoice report'} — ${escapeHtml(d.period)}</h1>
+        <p style="color:#737373;font-size:13px;margin:0 0 18px;">"${escapeHtml(d.serviceName)}"${d.needsReview ? ` · ${d.needsReview} waiting for you to check` : ''}</p>
+        ${d.rows.length ? `<table width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;"><tr>${th('Currency', false)}${th('To collect')}${th('Overdue')}${th(d.kind === 'weekly' ? 'Collected (7 days)' : 'Collected (month)')}${th('To pay')}</tr>${rows}</table>` : '<p style="color:#a3a3a3;font-size:14px;">No open invoices.</p>'}
+        ${d.overdueLines.length ? `<p style="color:#a3a3a3;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;margin:22px 0 4px;">Most overdue</p><table width="100%" cellpadding="0" cellspacing="0">${d.overdueLines.map((l) => this.paymentLineHtml(l)).join('')}</table>` : ''}
+        <div style="text-align:center;margin-top:24px;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open your invoices →</a></div>
+      </div>
+    `);
+    await this.send(to.email, d.kind === 'weekly' ? `📊 Your week in invoices — ${d.period}` : `📊 Monthly invoice report — ${d.period}`, html);
+  }
+
+  // A customer answered on their payment page.
+  async sendPaymentAnswerAlert(
+    to: { name: string; email: string },
+    d: { serviceName: string; customerName: string; action: string; promisedDate: string; message: string; invoices: string; link: string },
+  ): Promise<void> {
+    const head = d.action === 'paid' ? `${d.customerName} says they've paid`
+      : d.action === 'promise' ? `${d.customerName} will pay on ${d.promisedDate}` : `${d.customerName} reported a problem`;
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <div style="font-size:40px;margin-bottom:10px;text-align:center;">${d.action === 'paid' ? '✅' : d.action === 'promise' ? '📅' : '⚠️'}</div>
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 10px;text-align:center;">${escapeHtml(head)}</h1>
+        <p style="color:#a3a3a3;font-size:14px;line-height:1.6;margin:0;">Invoices: ${escapeHtml(d.invoices)}</p>
+        ${d.message ? `<p style="color:#e5e5e5;font-size:14px;line-height:1.6;margin:12px 0 0;padding:12px;border-left:3px solid #7c3aed;background:rgba(124,58,237,0.08);">${escapeHtml(d.message)}</p>` : ''}
+        <p style="color:#a3a3a3;font-size:13px;line-height:1.6;margin:14px 0 0;">${d.action === 'paid'
+          ? 'Automatic reminders for these invoices are paused. Check your bank, then confirm the payment (or reject it to restart reminders).'
+          : d.action === 'promise' ? 'Automatic reminders wait until that date and start again if it isn\'t paid.'
+          : 'Automatic reminders for these invoices are paused until you clear the answer.'}</p>
+        <div style="text-align:center;margin-top:24px;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open your invoices →</a></div>
+      </div>
+    `);
+    await this.send(to.email, `${d.action === 'problem' ? '⚠️' : '💬'} ${head} — ${d.serviceName}`, html);
   }
 
 }

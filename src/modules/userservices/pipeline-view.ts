@@ -18,6 +18,7 @@ export const PIPELINE_FIELD_PATHS: Record<string, string> = {
 };
 
 import { readSettings } from '../document-tracker/tracker-rules';
+import { readPaymentSettings } from '../payment-reminders/payment-rules';
 
 const plain = (v: any) => (v && typeof v.toObject === 'function' ? v.toObject() : v);
 
@@ -71,7 +72,9 @@ export function toPipelineView(row: any) {
     // Document tracker: its daily reminder time in its own time zone.
     trackerReminder: c.pipelineType === 'document_tracker'
       ? (({ reminderHour, reminderMinute, timezone }) => ({ hour: reminderHour, minute: reminderMinute, timezone }))(readSettings(c.tracker))
-      : undefined,
+      : c.pipelineType === 'payment_reminders'
+        ? (({ reminderHour, reminderMinute, timezone }) => ({ hour: reminderHour, minute: reminderMinute, timezone }))(readPaymentSettings(c.payments))
+        : undefined,
     totalRuns: c.totalRuns || 0,
     totalCost: c.totalCost || 0,
     lastRunAt: c.lastRunAt,

@@ -29,6 +29,7 @@ import { ActivityLogsModule } from './modules/activity-logs/activity-logs.module
 import { AccountDeletionModule } from './modules/account-deletion/account-deletion.module';
 import { DocumentsModule } from './modules/documents/documents.module';
 import { DocumentTrackerModule } from './modules/document-tracker/document-tracker.module';
+import { PaymentRemindersModule } from './modules/payment-reminders/payment-reminders.module';
 
 @Module({
   imports: [
@@ -101,6 +102,7 @@ import { DocumentTrackerModule } from './modules/document-tracker/document-track
     AccountDeletionModule,
     DocumentsModule,
     DocumentTrackerModule,
+    PaymentRemindersModule,
   ],
   providers: [
     // Apply rate limiting globally

@@ -354,6 +354,9 @@ export class PipelineServicesService {
     if (row.config?.pipelineType === 'document_tracker') {
       throw new BadRequestException('This automation works on its own — add documents in the Documents tab.');
     }
+    if (row.config?.pipelineType === 'payment_reminders') {
+      throw new BadRequestException('This automation works on its own — add invoices in the Invoices tab.');
+    }
     if (!RUNNABLE.includes(row.status)) {
       throw new BadRequestException(row.status === UserServiceStatus.PAST_DUE
         ? 'Your trial has ended — renew to keep running this service.'

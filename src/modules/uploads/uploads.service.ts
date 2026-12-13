@@ -6,6 +6,8 @@ import { StorageService } from '../storage/storage.service';
 import { ChatbotsService } from '../chatbots/chatbots.service';
 import { DocumentTrackerService } from '../document-tracker/document-tracker.service';
 import { TRACKER_FILE_MAX_BYTES } from '../document-tracker/tracker-rules';
+import { PaymentRemindersService } from '../payment-reminders/payment-reminders.service';
+import { INVOICE_FILE_MAX_BYTES, LOGO_MAX_BYTES } from '../payment-reminders/payment-rules';
 import { KnowledgeBase, KnowledgeBaseDocument } from '../chatbots/schemas/knowledge-base.schema';
 import {
   IMAGE_TYPES,
@@ -33,6 +35,7 @@ export class UploadsService implements OnModuleInit {
   private purposes: Record<string, UploadPurpose> = {};
   private chatbots!: ChatbotsService;
   private tracker!: DocumentTrackerService;
+  private payments!: PaymentRemindersService;
 
   constructor(
     private storage: StorageService,
@@ -43,6 +46,7 @@ export class UploadsService implements OnModuleInit {
   onModuleInit() {
     this.chatbots = this.moduleRef.get(ChatbotsService, { strict: false });
     this.tracker = this.moduleRef.get(DocumentTrackerService, { strict: false });
+    this.payments = this.moduleRef.get(PaymentRemindersService, { strict: false });
     this.purposes = {
       // Photos + a PDF brochure on a chatbot knowledge entry (public).
       'chatbot-knowledge': {
@@ -81,6 +85,27 @@ export class UploadsService implements OnModuleInit {
         folder: async ({ caller, input }) => this.tracker.ownerFolder(safeId(input.serviceId, 'serviceId'), caller),
         beforeUpload: async ({ caller, input }) => this.tracker.assertCanUpload(String(input.serviceId), caller, Number(input.size) || 0),
         inUse: async (key) => this.tracker.fileInUse(key),
+      },
+      // Invoice & Payment Reminders — invoice files: private, 25 MB, PDF or
+      // photo. Only the service's owner (or an admin for them); plan limits
+      // checked before the upload is signed.
+      'invoice-document': {
+        bucket: 'private',
+        types: Object.fromEntries(Object.entries({ ...PDF_TYPES, ...IMAGE_TYPES })
+          .filter(([type]) => type !== 'image/gif' && type !== 'image/bmp')
+          .map(([type, t]) => [type, { ext: t.ext, maxBytes: INVOICE_FILE_MAX_BYTES }])),
+        folder: async ({ caller, input }) => this.payments.ownerFolder(safeId(input.serviceId, 'serviceId'), caller),
+        beforeUpload: async ({ caller, input }) => this.payments.assertCanUpload(String(input.serviceId), caller, Number(input.size) || 0),
+        inUse: async (key) => this.payments.fileInUse(key),
+      },
+      // The business logo shown in its customer emails and payment page —
+      // public (email clients must load it), 2 MB, PNG/JPG/WebP.
+      'business-logo': {
+        bucket: 'public',
+        types: Object.fromEntries(Object.entries(IMAGE_TYPES)
+          .filter(([type]) => ['image/png', 'image/jpeg', 'image/webp'].includes(type))
+          .map(([type, t]) => [type, { ext: t.ext, maxBytes: LOGO_MAX_BYTES }])),
+        folder: async ({ caller, input }) => this.payments.logoFolder(safeId(input.serviceId, 'serviceId'), caller),
       },
       // A user's own documents (ID, trade licence…) — private.
       'user-document': {

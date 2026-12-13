@@ -8,6 +8,7 @@ import { KnowledgeBase, KnowledgeBaseDocument } from '../chatbots/schemas/knowle
 import { Service, ServiceDocument } from '../services/schemas/service.schema';
 import { UploadedDocument, UploadedDocumentDocument } from '../documents/schemas/document.schema';
 import { TrackedItem, TrackedItemDocument } from '../document-tracker/schemas/tracked-item.schema';
+import { Receivable, ReceivableDocument } from '../payment-reminders/schemas/receivable.schema';
 
 // Daily clean-up of stray uploads (owner request, 2026-11-23).
 //
@@ -38,6 +39,7 @@ export class StorageCleanupService {
     @InjectModel(Service.name) private readonly serviceModel: Model<ServiceDocument>,
     @InjectModel(UploadedDocument.name) private readonly documentModel: Model<UploadedDocumentDocument>,
     @InjectModel(TrackedItem.name) private readonly trackedItemModel: Model<TrackedItemDocument>,
+    @InjectModel(Receivable.name) private readonly receivableModel: Model<ReceivableDocument>,
   ) {}
 
   // 04:00 UTC — after the account-deletion cron (03:00), before the 09:00/10:00 ones.
@@ -56,12 +58,14 @@ export class StorageCleanupService {
   // Keys every saved record still uses, per area. Throws if the database
   // can't be read — then nothing is deleted.
   private async usedKeys(): Promise<Record<string, Set<string>>> {
-    const [entries, services, docs, tracked] = await Promise.all([
+    const [entries, services, docs, tracked, invoices] = await Promise.all([
       this.knowledgeModel.find({ 'attachments.0': { $exists: true } }).select('attachments.key').lean(),
       this.serviceModel.find({}).select('content.demoVideoUrl content.brochureUrl content.thumbnailUrl').lean(),
       this.documentModel.find({ storageKey: { $exists: true } }).select('storageKey').lean(),
       // Document tracker files live under users/<id>/tracker/ too.
       this.trackedItemModel.find({ fileKey: { $exists: true } }).select('fileKey').lean(),
+      // …and invoice files under users/<id>/payments/.
+      this.receivableModel.find({ fileKey: { $exists: true } }).select('fileKey').lean(),
     ]);
     const chatbots = new Set<string>();
     for (const e of entries as any[]) for (const a of e.attachments || []) if (a?.key) chatbots.add(a.key);
@@ -77,6 +81,7 @@ export class StorageCleanupService {
     const users = new Set<string>([
       ...(docs as any[]).map((d) => d.storageKey),
       ...(tracked as any[]).map((t) => t.fileKey),
+      ...(invoices as any[]).map((i) => i.fileKey),
     ].filter(Boolean));
     return { 'chatbots/': chatbots, 'services/': servicesUsed, 'users/': users };
   }

@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LogicMate — Invoice &amp; Payment Reminders Assistant</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 16mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #1f2333; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  .brand { color: #6d4fd6; font-weight: 700; font-size: 12pt; margin: 0 0 4px; }
+  h1 { font-size: 25pt; margin: 0; letter-spacing: -0.3px; }
+  .sub { color: #6b7080; margin: 2px 0 0; font-size: 11pt; }
+  hr { border: 0; border-top: 1px solid #e3e1f0; margin: 14px 0 6px; }
+  h2 { color: #6d4fd6; font-size: 14pt; margin: 18px 0 6px; break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 12px 0 4px; break-after: avoid; }
+  p { margin: 0 0 6px; }
+  ul, ol { margin: 0 0 6px; padding-left: 18px; }
+  li { margin: 0 0 3px; }
+  li::marker { color: #8b6cf0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 4px; font-size: 9.5pt; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { background: #6d4fd6; color: #fff; font-weight: 700; padding: 8px; text-align: center; }
+  th:first-child { text-align: left; }
+  td { border: 1px solid #e3e1f0; padding: 7px 8px; text-align: center; }
+  td:first-child { text-align: left; font-weight: 700; background: #f6f4fd; width: 40%; }
+  .muted { color: #6b7080; font-size: 8.5pt; }
+  .note { background: #f6f4fd; border-left: 3px solid #8b6cf0; padding: 8px 10px; border-radius: 4px; margin: 8px 0; break-inside: avoid; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 18px; }
+  .footer { border-top: 1px solid #e3e1f0; margin-top: 18px; padding-top: 8px; text-align: center; color: #6b7080; font-size: 8.5pt; }
+  .keep { break-inside: avoid; }
+</style>
+</head>
+<body>
+  <p class="brand">LogicMate</p>
+  <h1>Invoice &amp; Payment Reminders Assistant</h1>
+  <p class="sub">Service overview, pricing &amp; full cost breakdown</p>
+  <hr>
+
+  <h2>1. What the Assistant Does</h2>
+  <p>Every business has invoices waiting to be paid — money its customers owe it, and bills it owes its suppliers.
+  Chasing them by hand means spreadsheets, sticky notes and awkward emails: cash arrives late, and sometimes a supplier
+  bill is missed. Suppliers and distributors, factories, contractors, agencies, clinics and hospitals, schools and
+  consultants all have the same problem, in every country.</p>
+  <p>The assistant takes that job off your team. Bring your invoices in as PDFs or photos; your own AI key reads who the
+  invoice is from or to, the number, the amount and the due date, and you confirm them. Mark each one <b>To collect</b>
+  (your customers owe you) or <b>To pay</b> (you owe a supplier). From then on you get a daily list of what's due and
+  overdue, and one click prepares a polite reminder in your own email or WhatsApp. On Pro, reminders go to your
+  customers automatically and they can answer "I've paid" in one click. It works with any accounting system — or none.</p>
+
+  <h3>Bring your invoices in — any way you like</h3>
+  <table>
+    <thead><tr><th>How</th><th>What happens</th><th>Plans</th></tr></thead>
+    <tr><td>Upload files, a folder or a ZIP</td><td style="text-align:left">Drag in many PDFs or photos at once, a whole folder from your computer, or a ZIP of your archive</td><td>All plans</td></tr>
+    <tr><td>Import a spreadsheet</td><td style="text-align:left">Bring your existing Excel/CSV list of invoices, amounts and due dates across in one go</td><td>All plans</td></tr>
+    <tr><td>Type one in</td><td style="text-align:left">Add an invoice by hand — no file or AI key needed</td><td>All plans</td></tr>
+    <tr><td>Pick from Google Drive, OneDrive or SharePoint</td><td style="text-align:left">Press Upload, choose your drive, open the folder and select the invoices — no downloading first. Only the files you select are seen, and nothing in your drive is changed. Work accounts: some companies have their IT admin approve LogicMate once.</td><td>Pro &amp; Custom</td></tr>
+  </table>
+
+  <h3>What it handles for you</h3>
+  <div class="grid">
+    <ul>
+      <li>Reads PDFs and photos: customer or supplier, invoice number, amount, currency, issue and due dates — and the customer's email if it's printed</li>
+      <li>Every invoice starts as "Needs review" — nothing is reminded until you confirm it</li>
+      <li>Amounts or dates that aren't clear are flagged, never guessed</li>
+      <li>To collect and To pay in one list, with totals per currency</li>
+      <li>A daily list at your local time: due soon and overdue</li>
+      <li>One-click reminder: a ready message opens in your own email or WhatsApp, in English or Arabic</li>
+    </ul>
+    <ul>
+      <li>Mark paid or part-paid — one invoice or many at once</li>
+      <li>Dashboard of what's owed by days overdue (not due, 1–30, 31–60, 61–90, 90+), collected this month, and a weekly summary</li>
+      <li>On Pro: automatic reminder emails to your customers, with your business name, logo and payment details</li>
+      <li>On Pro: a private customer page — "I've paid", "I'll pay on…", "There's a problem"</li>
+      <li>On Pro: bank statement matching, read in your browser and never stored</li>
+      <li>CSV download of everything</li>
+    </ul>
+  </div>
+  <div class="note"><b>What it never does:</b> LogicMate never handles your money — your customers pay you directly by
+  bank transfer, your payment link or M-Pesa. It never contacts anyone except the customers you confirmed on Pro, and
+  reminder wording is always polite and professional — never threatening, never legal action.</div>
+
+  <h3>How reminders to your customers work (Pro)</h3>
+  <ul>
+    <li><b>When:</b> 3 days before the due date, on the day, then 3, 7, 14 and 30 days after — change the days, per invoice or per customer. After the last one, reminders stop and you're told.</li>
+    <li><b>From:</b> billing@logicmate.io, shown with your business name ("Your Company via LogicMate") and your logo. <b>Replies go straight to your own email.</b> No DNS or IT setup on your side.</li>
+    <li><b>What's in it:</b> invoice number, amount, due date and how to pay — your bank details, payment link or M-Pesa Paybill/Till. Several invoices for the same customer go in one email.</li>
+    <li><b>Customer answers in one click:</b> "I've paid" (you confirm), "I'll pay on…" (reminders wait until that date) or "There's a problem" (reminders pause, you get their message).</li>
+    <li><b>Respectful sending:</b> every email has an unsubscribe link; bounced addresses stop automatically and you're told.</li>
+  </ul>
+
+  <h3>How it works</h3>
+  <ol>
+    <li><b>Bring your invoices in</b> — upload files, a folder or a ZIP, pick from a drive (Pro), or import a spreadsheet.</li>
+    <li><b>Check the details</b> — AI reads each invoice; you confirm the amount, due date and To collect / To pay.</li>
+    <li><b>Remind on time</b> — a daily list for you, one-click reminders from your own email or WhatsApp, or automatic emails to customers on Pro.</li>
+    <li><b>Mark it paid</b> — one by one or in bulk; on Pro, customers tell you they've paid and your bank statement suggests matches.</li>
+  </ol>
+
+  <h2>2. Pricing</h2>
+  <p>Every plan starts with a <b>30-day free trial, no card required</b>, so you can load your own invoices and see the
+  reminders working before any payment is due.</p>
+  <table>
+    <thead><tr><th></th><th>Basic</th><th>Pro</th><th>Custom</th></tr></thead>
+    <tr><td>Price</td><td>$29/mo<br><span class="muted">or $23/mo billed annually</span></td><td>$69/mo<br><span class="muted">or $55/mo billed annually</span></td><td>Contact us</td></tr>
+    <tr><td>Open invoices at a time</td><td>Up to 200</td><td>Up to 2,000</td><td>From 20,000</td></tr>
+    <tr><td>Invoices read by AI per month</td><td>Up to 300</td><td>Up to 3,000</td><td>From 30,000</td></tr>
+    <tr><td>Reminder emails to your customers per month</td><td>—</td><td>Up to 5,000</td><td>From 50,000</td></tr>
+    <tr><td>Storage included</td><td>2 GB</td><td>20 GB</td><td>200 GB</td></tr>
+    <tr><td>Largest single file</td><td>25 MB</td><td>25 MB</td><td>25 MB</td></tr>
+    <tr><td>Upload files, folders or ZIPs; spreadsheet import</td><td>Included</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Pick files from Google Drive, OneDrive and SharePoint</td><td>—</td><td>Included</td><td>Included</td></tr>
+    <tr><td>AI reads invoices (your own AI key)</td><td>Included</td><td>Included</td><td>Included</td></tr>
+    <tr><td>To collect and To pay</td><td>Included</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Daily due &amp; overdue list to you</td><td>Included</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Reminder days</td><td>One set for all invoices</td><td>Per invoice and per customer</td><td>Per invoice and per customer</td></tr>
+    <tr><td>One-click reminders from your own email or WhatsApp</td><td>Included</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Automatic reminder emails to your customers</td><td>—</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Editable English &amp; Arabic email wording</td><td>—</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Customer page: I've paid / I'll pay on / problem</td><td>—</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Bank statement matching</td><td>—</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Overdue dashboard, weekly summary, CSV download</td><td>Included</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Monthly report and priority support</td><td>—</td><td>Included</td><td>Included</td></tr>
+    <tr><td>Several companies or branches, link to Zoho Books, Xero, QuickBooks or Tally, help importing your records</td><td>—</td><td>—</td><td>Built for you</td></tr>
+  </table>
+  <p class="muted">Prices are in US dollars for the Invoice &amp; Payment Reminders Assistant and exclude VAT or other sales taxes, which are added where the law requires. Other LogicMate services are priced separately. Payment is by bank transfer; every payment gets a numbered invoice.</p>
+
+  <div class="note"><b>About the invoice limit:</b> it counts invoices that are still open — paid, written-off and
+  cancelled invoices don't count. If you reach it, everything you already have keeps working and every reminder still
+  goes out; to add more, close paid ones or move to Pro or Custom. At 80% of any limit you get one heads-up email.</div>
+
+  <h2>3. Full Cost Breakdown — What's Covered, What Isn't</h2>
+  <div class="keep">
+  <h3>Covered by your LogicMate plan</h3>
+  <ul>
+    <li>Hosting, infrastructure and private, encrypted storage for your invoice files — within your plan's limits</li>
+    <li>Every reminder email (to you, and on Pro to your customers within the monthly allowance), the customer payment page, the dashboard and the CSV download</li>
+    <li>Platform maintenance, updates and every feature in your plan</li>
+  </ul>
+  </div>
+  <div class="keep">
+  <h3>Brought by you</h3>
+  <ul>
+    <li><b>Your own AI key</b> — OpenAI, Anthropic (Claude) or Google Gemini, only if you want invoices read automatically.
+      Reading a one- or two-page invoice typically costs about 1–3 US cents, billed directly by your AI provider. If one key
+      can't read a file, your other keys are tried. LogicMate never marks up or resells AI usage. Without a key you type
+      the details in yourself.</li>
+    <li><b>Your payment details</b> — bank account, payment link or M-Pesa number. Any payment fees are between you and your bank or payment provider.</li>
+  </ul>
+  </div>
+  <div class="keep">
+  <h3>Security &amp; storage</h3>
+  <ul>
+    <li><b>Private storage:</b> invoice files are kept in a private, encrypted Cloudflare R2 bucket with no public links; a file opens only for your signed-in account through a link that expires after 5 minutes.</li>
+    <li><b>Customer payment pages</b> use a long private link, show only that customer's own open invoices and your payment details, and stop working 60 days after the invoices are closed.</li>
+    <li><b>Bank statements</b> are read in your browser to suggest matches and are never uploaded or stored.</li>
+    <li>Your AI key is stored encrypted (AES-256) and used only to read your own invoices; when you pick from a drive, LogicMate never keeps your drive login.</li>
+    <li>A customer of LogicMate can never open another customer's invoices; admin actions are recorded in your activity log.</li>
+    <li>LogicMate never uses your invoices to train any AI model, and never sells your data.</li>
+  </ul>
+  </div>
+  <div class="keep">
+  <h3>Custom plan — built for larger companies</h3>
+  <ul>
+    <li>From 20,000 open invoices, 30,000 read and 50,000 customer emails a month, 200 GB — or more, agreed with you</li>
+    <li>Several companies, branches or departments on one account</li>
+    <li>A link to your accounting system (Zoho Books, Xero, QuickBooks, Tally) built and quoted for you</li>
+    <li>Help importing your existing invoices and customer list, and dedicated onboarding</li>
+    <li>Scoped and quoted individually — never billed automatically.</li>
+  </ul>
+  </div>
+  <div class="keep">
+  <h3>Privacy &amp; compliance</h3>
+  <ul>
+    <li><b>Your role and ours:</b> you decide which invoices and customers are added (you are the data controller); LogicMate processes them only to provide the service (we are your data processor). A Data Processing Agreement is available on request.</li>
+    <li><b>Built for international data-protection laws</b> such as the EU and UK GDPR, the UAE PDPL and Kenya's Data Protection Act: data minimisation, access only for your account, deletion on request, full export, and an activity log.</li>
+    <li><b>Reminders to your customers</b> carry your business identity, only the invoice details needed, and an unsubscribe link that is always honoured. Only invoices you confirmed are ever sent.</li>
+    <li><b>Where data is processed:</b> files in Cloudflare R2, account data in MongoDB Atlas, the app on Railway and Vercel, emails through Resend — encrypted in transit and at rest. When AI reads an invoice it goes only to the AI provider whose key you added.</li>
+  </ul>
+  </div>
+  <div class="keep">
+  <h2>4. Your Data</h2>
+  <ul>
+    <li>Every invoice and customer you add stays your property.</li>
+    <li>When you delete an invoice its file is removed from storage straight away.</li>
+    <li>Download everything as CSV or delete your account any time from Settings, or email <b>hello@logicmate.io</b>. Deleting your account deletes every file. Our Privacy Policy and Terms are at logicmate.io.</li>
+  </ul>
+  </div>
+  <div class="keep">
+  <h2>5. Next Steps</h2>
+  <p>Start your 30-day free trial at <b>logicmate.io/automations/invoice-payment-reminders</b> — no card required.
+  Our team can help you load your first batch of invoices so the reminders start straight away.</p>
+  <p>Questions: <b>hello@logicmate.io</b> · Payments: <b>billing@logicmate.io</b></p>
+  </div>
+
+  <div class="footer">LogicMate · hello@logicmate.io · logicmate.io</div>
+</body>
+</html>

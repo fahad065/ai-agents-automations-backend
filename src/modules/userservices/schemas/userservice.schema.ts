@@ -409,6 +409,12 @@ export class PipelineConfig {
   // reminderHour, reminderMinute}, usage {month, imports}, lastDigestDate, lastMonthlyReport.
   @Prop({ type: Object })
   tracker?: Record<string, any>;
+
+  // Invoice & Payment Reminders only (pipelineType 'payment_reminders'):
+  // settings, business{}, wording{}, usage{month,reads,emails}, dailyEmails,
+  // lastDigestDate, lastCustomerRun, limitWarnings, customLimits.
+  @Prop({ type: Object })
+  payments?: Record<string, any>;
 }
 
 @Schema({ timestamps: true, collection: 'userservices' })

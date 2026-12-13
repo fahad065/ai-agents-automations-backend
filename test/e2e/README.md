@@ -26,11 +26,16 @@ Every faked call is appended to `calls.jsonl`, which the suites assert on
 ```bash
 # backend repo
 npm run build
-# frontend repo (separate terminal)
+# frontend repo (separate terminal) — build with the e2e's dummy picker ids, or the
+# tracker's Google Drive / OneDrive checks fail ("isn't switched on yet")
+NEXT_PUBLIC_API_URL=http://localhost:4000/api/v1 \
+NEXT_PUBLIC_GOOGLE_DRIVE_CLIENT_ID=e2e-client.apps.googleusercontent.com \
+NEXT_PUBLIC_GOOGLE_PICKER_API_KEY=e2e-picker-key NEXT_PUBLIC_GOOGLE_APP_ID=123456789 \
+NEXT_PUBLIC_MS_PICKER_CLIENT_ID=11111111-2222-3333-4444-555555555555 \
 npm run build && npx next start -p 3410
 # backend repo
-bash test/e2e/run.sh restaurant   # or: gym, clinic, agent, tracker
-# agent and tracker also start the Python job service from ../logicmate-python-services
+bash test/e2e/run.sh restaurant   # or: gym, clinic, agent, tracker, payments
+# agent, tracker and payments also start the Python job service from ../logicmate-python-services
 # (tracker also starts fake-ai.cjs on :4590 — Python uses it only with APP_ENV=test)
 # (PYTHON_BIN=<python with its requirements installed>, default python3)
 ```

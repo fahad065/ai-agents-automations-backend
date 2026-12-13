@@ -60,3 +60,6 @@ written into the test files — it proves the plumbing, not a real model.
 | 16.2 | Phone | 390px: Invoices, Customers, Reminders, Business | No sideways scroll | UI |
 | 17.1 | Admin support | Admin records a payment | Activity log entry | DB |
 | 18.1 | Browser | — | No page errors | UI |
+| 18.2 | Customer page | /pay/<token> | No LogicMate cookie banner or Google Analytics (private link) | UI |
+
+**Last full run (2026-12-13):** `bash test/e2e/run.sh payments` — 79/79 passed. Tracker suite re-run on the same build (shared Upload menu) — 130/130.

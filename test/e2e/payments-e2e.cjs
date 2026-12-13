@@ -110,8 +110,8 @@ const svix = (raw, id = `msg_${Date.now()}`) => {
     await page.getByTestId('payments-empty').waitFor({ timeout: 10000 });
     ok('usage shows Basic limits (200 open, 300 reads)', /0\s*\/\s*200[\s\S]*0\s*\/\s*300/.test(await page.getByTestId('payments-usage').innerText()));
     ok('Basic has no customer-email allowance shown', !/Customer emails this month/.test(await page.getByTestId('payments-usage').innerText()));
-    await sleep(1500);
-    ok('first visit sets the browser time zone', mongo(`db.userservices.findOne({_id:ObjectId("${id}")}).config.payments?.timezone`) === 'Asia/Dubai');
+    const tz = await waitFor(() => mongo(`db.userservices.findOne({_id:ObjectId("${id}")}).config.payments?.timezone`) === 'Asia/Dubai' || null, 8000);
+    ok('first visit sets the browser time zone', !!tz);
   }, page);
 
   section = 'Upload & AI reading';
@@ -131,13 +131,13 @@ const svix = (raw, id = `msg_${Date.now()}`) => {
     ok('unclear due date flagged, not guessed', b && !b.dueDate && (b.extracted?.ambiguous || []).includes('dueDate'));
     const ai = calls().filter((c) => c.kind === 'ai');
     ok('read with the owner\'s own key, with the injection guard', ai.length >= 2 && ai.every((c) => c.key === CLAUDE_KEY && c.promptGuard));
-    const runs = q('pipelineruns', `{agentId:"${id}"}`);
+    const runs = q('pipelineruns', `{agentId:ObjectId("${id}")}`);
     ok('each read is a quiet run (no owner email per file)', runs.length >= 2 && runs.every((r) => r.runId.startsWith('invread_')) && !emails().some((m) => /completed|finished/i.test(m.subject || '')));
   }, page);
 
   section = 'Review';
   await step('review: add the email, confirm', async () => {
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.goto(`${FE}/dashboard/modules/${id}?tab=invoices`, { waitUntil: 'networkidle' });
     const row = page.getByTestId('payments-row').filter({ hasText: 'Blue Dunes Trading' });
     await row.getByTestId('payments-review').click();
     const dlg = page.getByRole('dialog').filter({ hasText: 'Check the invoice' });
@@ -196,7 +196,7 @@ const svix = (raw, id = `msg_${Date.now()}`) => {
   section = 'One-click reminder (Basic)';
   await step('Remind → email app / WhatsApp with a ready message', async () => {
     await api(ownerTok, 'PATCH', P('/business'), { businessName: 'Omar Supplies LLC', replyToEmail: `accounts@omar-${stamp}.test`, bankDetails: 'Bank: Emirates NBD\nIBAN: AE07 0331 2345 6789 0123 456', address: 'Dubai, UAE' });
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.goto(`${FE}/dashboard/modules/${id}?tab=invoices`, { waitUntil: 'networkidle' });
     const row = page.getByTestId('payments-row').filter({ hasText: 'Blue Dunes Trading' });
     await row.getByTestId('payments-remind').click();
     const [popup] = await Promise.all([page.waitForEvent('popup', { timeout: 8000 }), page.getByTestId('payments-remind-whatsapp').click()]);
@@ -250,6 +250,7 @@ const svix = (raw, id = `msg_${Date.now()}`) => {
     ok('page shows the business, the invoice and how to pay', /Omar Supplies LLC/.test(text) && /INV-1042/.test(text) && /IBAN/.test(text) && !/INV-1060|Office Supplies|Power Co/.test(text));
     const o = await cpage.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     ok('fits a phone (390px)', o <= 0, `overflow ${o}px`);
+    ok('no LogicMate cookie banner or analytics on the customer page', (await cpage.getByText(/cookies/i).count()) === 0 && !(await cpage.content()).includes('googletagmanager'));
     await cpage.getByTestId('pay-reference').fill('TT-998877');
     const before = emails().length;
     await cpage.getByTestId('pay-send').click();

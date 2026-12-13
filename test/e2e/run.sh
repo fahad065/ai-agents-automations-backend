@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # End-to-end test runner — see test/e2e/README.md.
-# Usage: test/e2e/run.sh [restaurant|gym|clinic|agent|tracker]   (default: restaurant)
+# Usage: test/e2e/run.sh [restaurant|gym|clinic|agent|tracker|payments]   (default: restaurant)
 set -u
 E="$(cd "$(dirname "$0")" && pwd)"
 BACKEND="$(cd "$E/../.." && pwd)"
@@ -29,7 +29,7 @@ for i in $(seq 1 40); do curl -s localhost:4000/health >/dev/null && break; slee
 # 2b. Python job service (agent + tracker suites): same PIPELINE_SECRET as e2e.env.
 #     The tracker suite also starts a fake AI provider (fake-ai.cjs on :4590);
 #     Python only talks to it with APP_ENV=test.
-if [ "$SUITE" = "agent" ] || [ "$SUITE" = "tracker" ]; then
+if [ "$SUITE" = "agent" ] || [ "$SUITE" = "tracker" ] || [ "$SUITE" = "payments" ]; then
   PY="$(cd "$BACKEND/../logicmate-python-services" && pwd)"
   pkill -f "uvicorn main:app --port 8001" 2>/dev/null; pkill -f "fake-ai.cjs" 2>/dev/null; sleep 0.5
   (nohup node "$E/fake-ai.cjs" > "$E/fake-ai.log" 2>&1 </dev/null &)

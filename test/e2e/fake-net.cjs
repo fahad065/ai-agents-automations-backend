@@ -101,7 +101,8 @@ global.fetch = async (input, init = {}) => {
     return json({ content: [{ type: 'text', text: content }] });
   }
   if (url.startsWith('https://api.resend.com/emails')) {
-    log({ kind: 'email', to: body.to, subject: body.subject, reply_to: body.reply_to, attachments: (body.attachments || []).map((a) => ({ filename: a.filename, bytes: Buffer.from(a.content || '', 'base64').length })) });
+    log({ kind: 'email', to: body.to, cc: body.cc, from: body.from, subject: body.subject, reply_to: body.reply_to, headers: body.headers,
+      text: body.text ? String(body.text).slice(0, 3000) : undefined, rtl: /dir="rtl"/.test(body.html || ''), html: body.html ? String(body.html).slice(0, 20000) : undefined, attachments: (body.attachments || []).map((a) => ({ filename: a.filename, bytes: Buffer.from(a.content || '', 'base64').length })) });
     return json({ id: 'fake-email-id' });
   }
   if (/^https:\/\/graph\.(facebook|instagram)\.com\//.test(url)) {

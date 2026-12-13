@@ -13,6 +13,16 @@ const log = (e) => fs.appendFileSync(LOG, JSON.stringify({ t: Date.now(), kind: 
 
 function answerFor(text) {
   const pick = (k) => (text.match(new RegExp(k + ':([^\\n\\r]+?)(?:\\s{2,}|[\\n\\r]|$)')) || [])[1]?.trim() || null;
+  // Invoices (payment reminders suite): PARTY / NUMBER / AMOUNT / CURRENCY / ISSUE / DUE / EMAIL / KIND markers.
+  if (text.includes('INVOICE')) {
+    const amount = pick('AMOUNT');
+    return {
+      direction: pick('KIND') || 'collect', partyName: pick('PARTY'), invoiceNumber: pick('NUMBER'), currency: pick('CURRENCY'),
+      amount: amount ? Number(amount) : null, issueDate: pick('ISSUE'), dueDate: text.includes('AMBIGUOUS') ? null : pick('DUE'),
+      paymentTermsDays: pick('TERMS') ? Number(pick('TERMS')) : null, customerEmail: pick('EMAIL'),
+      confidence: 0.94, ambiguous: text.includes('AMBIGUOUS') ? ['dueDate'] : [],
+    };
+  }
   const ambiguous = text.includes('AMBIGUOUS');
   return {
     title: pick('TITLE') || 'Document', category: 'licence', holderName: pick('HOLDER'), documentNumber: pick('NUMBER'),

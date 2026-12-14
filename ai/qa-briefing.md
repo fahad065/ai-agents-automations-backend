@@ -109,3 +109,4 @@ Also pending: the Real Estate chatbot's catalog content, and WhatsApp/Instagram 
 ## Change log (newest last)
 - 2026-12-13: Invoice & Payment Reminders Assistant built, tested and pushed (see above).
 - 2026-12-14: This briefing file created; the build session now updates it after every piece of work.
+- 2026-12-14: Payment Reminders content.md + brochure re-issued: the owner's list is sent on reminder days (7/3/0 days before due, weekly while overdue) plus a weekly summary, not "daily"; the catalog note now says the build is finished. Owner given Resend webhook + Railway/local env setup steps (webhook URL https://web-production-07643.up.railway.app/api/v1/webhooks/resend).

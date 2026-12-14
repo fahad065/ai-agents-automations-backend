@@ -15,6 +15,9 @@ This is the core business model, not an implementation detail. Every customer ad
 
 **Concretely:** `ApiKeysService.getDecryptedKey(userId, provider)` is the only way to obtain a provider key, always for the **owner** of the bot/service (never the caller — an admin acting for a client still bills the client's key). If there's no key, degrade gracefully (fallback message, skip the step) — never fall back to `process.env` or any shared key, not even for local testing. A `process.env.OPENAI_API_KEY` fallback was tried once and explicitly rejected by the platform owner. If a task seems to need a shared key ("demo mode", testing), stop and ask.
 
+## Keep the Q&A session briefed (owner rule, 2026-12-14)
+The owner asks general questions in a separate session, "LogicMate — General Q&A". After every piece of work (feature, fix, decision, price, setup step, to-do), update `ai/qa-briefing.md` in this repo: correct the summary sections and add a dated line to its Change log. Then commit and push with the work. Cross-session messages from the build session are refused, so this file is the channel: the Q&A session pulls this repo and reads it.
+
 ## Repos
 - Frontend (Next.js): https://github.com/fahad065/ai-agents-automations-frontend.git
 - Backend (this repo): https://github.com/fahad065/ai-agents-automations-backend.git

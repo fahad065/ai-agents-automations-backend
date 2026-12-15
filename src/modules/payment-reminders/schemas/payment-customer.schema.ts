@@ -17,8 +17,9 @@ export class PaymentCustomer {
   @Prop({ maxlength: 40, default: '' }) phone: string;
   @Prop({ enum: ['en', 'ar'], default: 'en' }) language: string;
   @Prop({ maxlength: 1000 }) notes?: string;
-  // Pro: this customer's own reminder schedule (days relative to due).
-  @Prop({ type: [Number], default: undefined }) schedule?: number[];
+  // Pro: false = no automatic reminder emails to this customer (the owner's
+  // choice; "Send now" still works). One schedule for everyone lives in settings.
+  @Prop({ default: true }) autoReminders: boolean;
 
   // Unsubscribed from reminder emails (honoured always) / address bounced.
   @Prop({ default: false }) optedOut: boolean;

@@ -22,11 +22,11 @@ import type { UploadsService } from '../uploads/uploads.service';
 import { EmailService } from '../email/email.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { NotificationPriority, NotificationType } from '../notifications/schemas/notification.schema';
-import { SIMPLE_EMAIL, cleanOffsets, localNow, toCsv } from '../document-tracker/tracker-rules';
+import { SIMPLE_EMAIL, localNow, toCsv } from '../document-tracker/tracker-rules';
 import {
   INVOICE_READ_JOB_TYPE, INVOICE_READ_RUN_PREFIX, PAYMENTS_PIPELINE_TYPE, PaymentSettings, addDays, agingBucket,
   balanceOf, businessReady, cleanAmount, cleanBusinessPatch, cleanCurrency, cleanInvoiceFields, cleanPaymentCustomLimits,
-  cleanPaymentSettingsPatch, cleanSchedule, cleanWordingPatch, daysBetween, invoiceState, isProPlan, missingForConfirm,
+  cleanPaymentSettingsPatch, cleanWordingPatch, daysBetween, invoiceState, isProPlan, missingForConfirm,
   money, nameKey, paymentLimitWarnings, paymentLimitsFor, readBusiness, readPaymentSettings, readWording,
 } from './payment-rules';
 
@@ -268,8 +268,6 @@ export class PaymentRemindersService implements OnModuleInit {
       fileName: inv.fileName || '',
       fileSize: inv.fileSize || 0,
       contentType: inv.contentType || '',
-      reminderOffsets: inv.reminderOffsets || null,
-      customerSchedule: inv.customerSchedule || null,
       customerPaused: !!inv.customerPaused,
       customerFinished: !!inv.customerFinished,
       customerAnswer: inv.customerAnswer || 'none',
@@ -439,13 +437,8 @@ export class PaymentRemindersService implements OnModuleInit {
     }
     if (dto?.language !== undefined) out.language = dto.language === 'ar' ? 'ar' : 'en';
     if (dto?.notes !== undefined) out.notes = String(dto.notes ?? '').slice(0, 1000);
-    if (dto?.schedule !== undefined) {
-      if (dto.schedule === null) out.schedule = undefined;
-      else {
-        if (!isProPlan(tier)) throw new BadRequestException('A reminder schedule per customer is part of the Pro plan');
-        out.schedule = cleanSchedule(dto.schedule);
-      }
-    }
+    // One switch per customer (simplified 2026-12-15): automatic reminder emails on/off.
+    if (dto?.autoReminders !== undefined) out.autoReminders = dto.autoReminders !== false;
     return out;
   }
 
@@ -496,7 +489,7 @@ export class PaymentRemindersService implements OnModuleInit {
     return {
       data: rows.map((c: any) => ({
         _id: c._id, name: c.name, email: c.email || '', ccEmail: c.ccEmail || '', phone: c.phone || '', language: c.language,
-        notes: c.notes || '', schedule: c.schedule || null, optedOut: !!c.optedOut, bounced: !!c.bounced, bounceReason: c.bounceReason || '',
+        notes: c.notes || '', autoReminders: c.autoReminders !== false, optedOut: !!c.optedOut, bounced: !!c.bounced, bounceReason: c.bounceReason || '',
         lastEmailAt: c.lastEmailAt || null, ...(per.get(String(c._id)) || { openInvoices: 0, overdueInvoices: 0, owed: {} }),
       })),
       total, page, limit, pages: Math.ceil(total / limit),
@@ -533,7 +526,6 @@ export class PaymentRemindersService implements OnModuleInit {
     }
     const emailChanged = f.email !== undefined && f.email !== c.email;
     c.set(f);
-    if ('schedule' in f && f.schedule === undefined) c.set('schedule', undefined);
     // A corrected address can be emailed again; an unsubscribe stays unless
     // the owner explicitly re-enables it (they confirm the customer agreed).
     if (emailChanged) { c.bounced = false; c.bounceReason = undefined; }
@@ -586,7 +578,6 @@ export class PaymentRemindersService implements OnModuleInit {
     const f = cleanInvoiceFields({ direction: this.defaultDirection(body), currency: this.settingsOf(row).defaultCurrency, ...body });
     const missing = missingForConfirm(f);
     if (missing) throw new BadRequestException(missing);
-    this.applyProFields(row, f, body);
     await this.assertRoom(row, { invoices: 1, reads: 0, bytes: 0 });
     if (f.direction === 'collect') {
       const c = await this.ensureCustomer(row, f.partyName, { email: body?.customerEmail });
@@ -644,25 +635,6 @@ export class PaymentRemindersService implements OnModuleInit {
     return { imported: out.length };
   }
 
-  // Pro-only per-invoice settings are refused on Basic, never silently dropped.
-  private applyProFields(row: any, f: Record<string, any>, body: any) {
-    const pro = isProPlan(row.plan?.tier);
-    if (body?.reminderOffsets !== undefined) {
-      if (body.reminderOffsets === null) f.reminderOffsets = undefined;
-      else {
-        if (!pro) throw new BadRequestException('Reminder days per invoice are part of the Pro plan');
-        f.reminderOffsets = cleanOffsets(body.reminderOffsets);
-      }
-    }
-    if (body?.customerSchedule !== undefined) {
-      if (body.customerSchedule === null) f.customerSchedule = undefined;
-      else {
-        if (!pro) throw new BadRequestException('Reminders to your customers are part of the Pro plan');
-        f.customerSchedule = cleanSchedule(body.customerSchedule);
-      }
-    }
-  }
-
   private async flagDuplicate(row: any, inv: ReceivableDocument) {
     if (!inv.invoiceNumber) return;
     const other = await this.invoiceModel.findOne({
@@ -683,11 +655,9 @@ export class PaymentRemindersService implements OnModuleInit {
       throw new BadRequestException('Reopen this invoice before changing it');
     }
     const f = cleanInvoiceFields(body);
-    this.applyProFields(row, f, body);
     if (f.amount !== undefined && f.amount < (inv.amountPaid || 0)) throw new BadRequestException('The amount can\'t be less than what was already paid');
     const dueChanged = 'dueDate' in f && f.dueDate !== inv.dueDate;
     inv.set(f);
-    for (const k of ['reminderOffsets', 'customerSchedule'] as const) if (k in f && f[k] === undefined) inv.set(k, undefined);
     if (dueChanged) { inv.remindersSent = []; inv.lastOverdueReminderAt = undefined; inv.customerStagesSent = []; inv.customerFinished = false; }
     if (body?.confirm === true && inv.status === ReceivableStatus.NEEDS_REVIEW) {
       const missing = missingForConfirm(inv);

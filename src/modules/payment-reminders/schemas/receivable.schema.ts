@@ -52,15 +52,12 @@ export class Receivable {
   @Prop({ default: 0 }) fileSize: number;
   @Prop() contentType?: string;
 
-  // Owner reminders: Pro may set this invoice's own days before the due date.
-  @Prop({ type: [Number], default: undefined }) reminderOffsets?: number[];
+  // Owner reminders: stages already sent (one schedule for every invoice, in settings).
   @Prop({ type: [String], default: [] }) remindersSent: string[];
   @Prop() lastOverdueReminderAt?: Date;
 
-  // Customer reminders (collect, Pro): this invoice's own schedule (days
-  // relative to the due date, negative = before), stages already sent,
-  // paused by the owner, finished after the last stage.
-  @Prop({ type: [Number], default: undefined }) customerSchedule?: number[];
+  // Customer reminders (collect, Pro): stages already sent, paused by the
+  // owner, finished after the last stage.
   @Prop({ type: [String], default: [] }) customerStagesSent: string[];
   @Prop({ default: false }) customerPaused: boolean;
   @Prop({ default: false }) customerFinished: boolean;

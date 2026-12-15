@@ -21,6 +21,7 @@ const ADMIN = { name: 'Admin Tester', email: `admin.${stamp}@logicmate.test`, pa
 const OTHER = { name: 'Other Customer', email: `other.${stamp}@payments.test`, password: 'Other@12345' };
 const CLAUDE_KEY = 'sk-ant-e2e-customer-key';
 const DEBTOR = `accounts.${stamp}@bluedunes.test`;
+const QUIET = `ap.${stamp}@quietco.test`;
 
 const results = [];
 let section = '';
@@ -173,7 +174,11 @@ const svix = (raw, id = `msg_${Date.now()}`) => {
   await step('Pro-only options refused on Basic', async () => {
     const a = inv('invoiceNumber:"INV-1042"')[0];
     ok('no customer emails on Basic', (await api(ownerTok, 'PATCH', P('/settings'), { customerEmails: true })).status === 400);
-    ok('no own reminder days per invoice on Basic', (await api(ownerTok, 'PATCH', P(`/invoices/${a._id}`), { reminderOffsets: [10] })).status === 400);
+    await api(ownerTok, 'PATCH', P(`/invoices/${a._id}`), { reminderOffsets: [10], customerSchedule: [1] });
+    const a2 = inv('invoiceNumber:"INV-1042"')[0];
+    ok('one schedule for all: per-invoice reminder days are not stored', a2.reminderOffsets === undefined && a2.customerSchedule === undefined);
+    const st = (await api(ownerTok, 'PATCH', P('/settings'), { overdueWeekly: false, monthlyReport: false })).data;
+    ok('overdue weekly and the monthly report are always on (not settings)', st.overdueWeekly === true && st.monthlyReport === true);
     ok('no wording edits on Basic', (await api(ownerTok, 'PATCH', P('/wording'), { en: { due: { subject: 'x', body: 'y' } } })).status === 400);
     const sn = await api(ownerTok, 'POST', P(`/customers/${a.customerId}/send-now`));
     ok('no "Send now" on Basic', sn.status === 400 && /Pro/.test(JSON.stringify(sn.data)));
@@ -221,6 +226,9 @@ const svix = (raw, id = `msg_${Date.now()}`) => {
   let token;
   await step('one email per customer, from the business via LogicMate', async () => {
     mongo(`db.userservices.updateOne({_id:ObjectId("${id}")},{$unset:{"config.payments.lastCustomerRun":1}})`);
+    const quiet = await api(ownerTok, 'POST', P('/customers'), { name: 'Quiet Co', email: QUIET, autoReminders: false });
+    await api(ownerTok, 'POST', P('/invoices'), { partyName: 'Quiet Co', invoiceNumber: 'Q-1', amount: 50, currency: 'AED', dueDate: iso(-5) });
+    ok('a customer can have automatic reminders switched off', quiet.status === 201 && quiet.data.autoReminders === false, JSON.stringify(quiet.data).slice(0, 120));
     const before = emails().length;
     await runCron();
     const m = await waitFor(() => emails().slice(before).find((x) => JSON.stringify(x.to).includes(DEBTOR)), 10000);
@@ -230,6 +238,7 @@ const svix = (raw, id = `msg_${Date.now()}`) => {
     ok('one-click unsubscribe header', /\/pay\/[A-Za-z0-9_-]+\/unsubscribe/.test(m?.headers?.['List-Unsubscribe'] || '') && m?.headers?.['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click');
     ok('subject and text: overdue reminder with the invoice, total and how to pay', /overdue/i.test(m?.subject || '') && /INV-1042/.test(m?.text || '') && /12,500\.50 AED/.test(m?.text || '') && /IBAN/.test(m?.text || '') && /pay\.example\.test/.test(m?.text || ''));
     ok('only the due invoice — not the one due in 20 days', !/INV-1060/.test(m?.text || ''));
+    ok('no automatic email to the customer with reminders switched off', !emails().slice(before).some((x) => JSON.stringify(x.to).includes(QUIET)));
     token = q('paymentcustomers', `{userserviceId:ObjectId("${id}"),email:"${DEBTOR}"}`)[0]?.payToken;
     ok('customer got a private payment link', !!token && token.length >= 30);
     const a = inv('invoiceNumber:"INV-1042"')[0];

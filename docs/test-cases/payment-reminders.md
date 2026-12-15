@@ -62,4 +62,9 @@ written into the test files — it proves the plumbing, not a real model.
 | 18.1 | Browser | — | No page errors | UI |
 | 18.2 | Customer page | /pay/<token> | No LogicMate cookie banner or Google Analytics (private link) | UI |
 
-**Last full run (2026-12-13):** `bash test/e2e/run.sh payments` — 79/79 passed. Tracker suite re-run on the same build (shared Upload menu) — 130/130.
+| 19.1 | Simple reminders | PATCH an invoice with reminderOffsets / customerSchedule | Not stored — one schedule for every invoice | DB |
+| 19.2 | Simple reminders | PATCH settings overdueWeekly:false, monthlyReport:false | Both stay on (not settings any more) | API |
+| 19.3 | Simple reminders | Customer with "Send automatic reminders" off, overdue invoice | No automatic email to them | Email log |
+| 19.4 | Business details | Reply-to = a logicmate.io address | Refused: "use your own business email" | Unit |
+
+**Last full run (2026-12-15):** `bash test/e2e/run.sh payments` — 82/82 passed (after the reminder simplification). Tracker 130/130 on 2026-12-13.

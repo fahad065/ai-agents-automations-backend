@@ -103,16 +103,15 @@ export class PaymentRemindersCron {
       { $set: { 'config.payments.lastDigestDate': today } },
     );
     if (!claimed.modifiedCount) return 0;
-    const pro = isProPlan(s.plan?.tier);
     const horizon = addDays(today, Math.max(...settings.reminderOffsets, 0));
     const invs = await this.invoiceModel.find({ userserviceId: s._id, status: ReceivableStatus.OPEN, dueDate: { $gt: '', $lte: horizon } })
-      .select('direction partyName invoiceNumber currency amount amountPaid dueDate reminderOffsets remindersSent lastOverdueReminderAt').lean();
+      .select('direction partyName invoiceNumber currency amount amountPaid dueDate remindersSent lastOverdueReminderAt').lean();
     const lines: PaymentDigestLine[] = [];
     const updates: any[] = [];
     for (const i of invs as any[]) {
-      const offsets = pro && i.reminderOffsets?.length ? i.reminderOffsets : settings.reminderOffsets;
+      // One schedule for every invoice (simplified 2026-12-15): the Reminders tab's days.
       const due = dueReminders({ expiryDate: i.dueDate, remindersSent: i.remindersSent, lastOverdueReminderAt: i.lastOverdueReminderAt },
-        offsets, today, { overdueWeekly: settings.overdueWeekly, now });
+        settings.reminderOffsets, today, { overdueWeekly: settings.overdueWeekly, now });
       if (!due.length) continue;
       lines.push(this.line(i, today));
       const keys = due.flatMap((d) => d.stageKeys);
@@ -204,10 +203,11 @@ export class PaymentRemindersCron {
     const wording = readWording(s.config?.payments?.wording);
     let sent = 0;
     for (const c of customers) {
-      if (!c.email || c.optedOut || c.bounced) continue;
+      // autoReminders false = the owner switched automatic emails off for this customer (Send now still works).
+      if (!c.email || c.optedOut || c.bounced || c.autoReminders === false) continue;
       const due: { inv: any; stage: NonNullable<ReturnType<typeof customerStageDue>>; schedule: number[] }[] = [];
       for (const inv of byCustomer.get(String(c._id)) || []) {
-        const schedule = inv.customerSchedule?.length ? inv.customerSchedule : c.schedule?.length ? c.schedule : settings.customerSchedule;
+        const schedule = settings.customerSchedule; // one schedule for every customer
         const stage = customerStageDue(inv, schedule, today);
         if (stage) due.push({ inv, stage, schedule });
       }

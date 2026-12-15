@@ -1,6 +1,6 @@
 import { createHmac } from 'crypto';
 import {
-  PAYMENT_LIMITS, agingBucket, balanceOf, businessReady, cleanBusinessPatch, cleanInvoiceFields, cleanPaymentSettingsPatch,
+  PAYMENT_LIMITS, agingBucket, balanceOf, businessReady, cleanBusinessPatch, cleanInvoiceFields, cleanPaymentSettingsPatch, readPaymentSettings,
   cleanSchedule, cleanWordingPatch, customerStageDue, dailyEmailCap, fillWording, invoiceState, isWorkingDay,
   missingForConfirm, nameKey, paymentLimitWarnings, paymentLimitsFor, readWording, senderHeader, toneForStage,
 } from './payment-rules';
@@ -60,6 +60,11 @@ describe('payment rules', () => {
     expect(cleanPaymentSettingsPatch({ customerEmails: true, workingDays: 'sun_thu' }, 'pro')).toEqual({ customerEmails: true, workingDays: 'sun_thu' });
     expect(() => cleanPaymentSettingsPatch({ workingDays: 'weekends' }, 'pro')).toThrow();
     expect(cleanSchedule([30, -3, 0, 7, 7])).toEqual([-3, 0, 7, 30]);
+    // Simplified (2026-12-15): overdue weekly and the monthly report are always on, not settings.
+    expect(cleanPaymentSettingsPatch({ overdueWeekly: false, monthlyReport: false }, 'pro')).toEqual({});
+    expect(readPaymentSettings({ overdueWeekly: false, monthlyReport: false })).toMatchObject({ overdueWeekly: true, monthlyReport: true });
+    expect(() => cleanBusinessPatch({ replyToEmail: 'reminders@notify.logicmate.io' })).toThrow(/own business email/);
+    expect(cleanBusinessPatch({ replyToEmail: 'Accounts@Acme.com' }).replyToEmail).toBe('accounts@acme.com');
     expect(() => cleanSchedule([200])).toThrow();
   });
 

@@ -87,11 +87,11 @@ export const DEFAULT_CUSTOMER_SCHEDULE = [-3, 0, 3, 7, 14, 30];
 export interface PaymentSettings {
   timezone: string;
   reminderOffsets: number[];   // owner list: days before the due date
-  overdueWeekly: boolean;      // owner list: overdue invoices once a week
+  overdueWeekly: boolean;      // owner list: overdue invoices once a week — always on (simplified 2026-12-15)
   reminderHour: number;
   reminderMinute: number;
   weeklySummary: boolean;
-  monthlyReport: boolean;      // Pro
+  monthlyReport: boolean;      // Pro: automatic, no setting (simplified 2026-12-15)
   workingDays: WorkingDays;    // customer emails only go out on these days
   customerEmails: boolean;     // Pro: automatic reminders to customers
   customerSchedule: number[];  // days relative to the due date (negative = before)
@@ -104,11 +104,11 @@ export function readPaymentSettings(stored: any): PaymentSettings {
   return {
     timezone: isValidTimeZone(s.timezone) ? s.timezone : 'UTC',
     reminderOffsets: Array.isArray(s.reminderOffsets) && s.reminderOffsets.length ? s.reminderOffsets : DEFAULT_OWNER_OFFSETS,
-    overdueWeekly: s.overdueWeekly !== false,
+    overdueWeekly: true,
     reminderHour: Number.isInteger(s.reminderHour) && s.reminderHour >= 0 && s.reminderHour <= 23 ? s.reminderHour : 9,
     reminderMinute: REMINDER_MINUTES.includes(s.reminderMinute) ? s.reminderMinute : 0,
     weeklySummary: s.weeklySummary !== false,
-    monthlyReport: s.monthlyReport !== false,
+    monthlyReport: true,
     workingDays: WORKING_DAYS.includes(s.workingDays) ? s.workingDays : 'mon_fri',
     customerEmails: !!s.customerEmails,
     customerSchedule: Array.isArray(s.customerSchedule) && s.customerSchedule.length ? s.customerSchedule : DEFAULT_CUSTOMER_SCHEDULE,
@@ -132,7 +132,6 @@ export function cleanPaymentSettingsPatch(dto: any, tier?: string): Partial<Paym
     out.timezone = dto.timezone;
   }
   if (dto?.reminderOffsets !== undefined) out.reminderOffsets = cleanOffsets(dto.reminderOffsets);
-  if (dto?.overdueWeekly !== undefined) out.overdueWeekly = !!dto.overdueWeekly;
   if (dto?.weeklySummary !== undefined) out.weeklySummary = !!dto.weeklySummary;
   if (dto?.reminderHour !== undefined) {
     const h = Number(dto.reminderHour);
@@ -155,10 +154,6 @@ export function cleanPaymentSettingsPatch(dto: any, tier?: string): Partial<Paym
   }
   if (dto?.defaultLanguage !== undefined) out.defaultLanguage = dto.defaultLanguage === 'ar' ? 'ar' : 'en';
   const pro = isProPlan(tier);
-  if (dto?.monthlyReport !== undefined) {
-    if (dto.monthlyReport && !pro) throw new BadRequestException('The monthly report is part of the Pro plan');
-    out.monthlyReport = !!dto.monthlyReport;
-  }
   if (dto?.customerEmails !== undefined) {
     if (dto.customerEmails && !pro) throw new BadRequestException('Automatic reminders to your customers are part of the Pro plan');
     out.customerEmails = !!dto.customerEmails;
@@ -203,6 +198,8 @@ export function cleanBusinessPatch(dto: any): Partial<BusinessProfile> {
   if (dto?.replyToEmail !== undefined) {
     const e = (oneLine(dto.replyToEmail, 254) || '').toLowerCase();
     if (e && !SIMPLE_EMAIL.test(e)) throw new BadRequestException('The reply-to email is not valid');
+    // Replies must reach the business: our own sending addresses never do.
+    if (/[@.]logicmate\.io$/.test(e)) throw new BadRequestException('Use your own business email here (for example accounts@yourcompany.com) — replies to a LogicMate address never reach you');
     out.replyToEmail = e;
   }
   const bank = text(dto?.bankDetails, 1000); if (bank !== undefined) out.bankDetails = bank;

@@ -34,7 +34,7 @@ NEXT_PUBLIC_GOOGLE_PICKER_API_KEY=e2e-picker-key NEXT_PUBLIC_GOOGLE_APP_ID=12345
 NEXT_PUBLIC_MS_PICKER_CLIENT_ID=11111111-2222-3333-4444-555555555555 \
 npm run build && npx next start -p 3410
 # backend repo
-bash test/e2e/run.sh restaurant   # or: gym, clinic, agent, tracker, payments
+bash test/e2e/run.sh restaurant   # or: gym, clinic, agent, tracker, payments, appointments
 # agent, tracker and payments also start the Python job service from ../logicmate-python-services
 # (tracker also starts fake-ai.cjs on :4590 — Python uses it only with APP_ENV=test)
 # (PYTHON_BIN=<python with its requirements installed>, default python3)

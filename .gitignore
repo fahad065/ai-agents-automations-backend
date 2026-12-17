@@ -56,3 +56,7 @@ pids
 
 # Diagnostic reports (https://nodejs.org/api/report.html)
 report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
+test/e2e/fixtures/appt-calendar.ics
+test/e2e/fixtures/google-events.json
+test/e2e/fixtures/outlook-events.json
+test/e2e/fixtures/calendly-events.json

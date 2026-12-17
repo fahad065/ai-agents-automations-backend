@@ -12,6 +12,8 @@ each file lives in `test/e2e/<service>-e2e.cjs` (how to run it:
 | Agent run round trip (self-test agent + Python job service) | — (cases are in the script) | `test/e2e/agent-e2e.cjs` | 2026-12-04 — 44/44 |
 | Clinic chatbot | [clinic-chatbot.md](clinic-chatbot.md) | `test/e2e/clinic-e2e.cjs` | 2026-11-20 — 121/121 |
 | Document Expiry & Renewal Tracker | [document-expiry-tracker.md](document-expiry-tracker.md) | `test/e2e/tracker-e2e.cjs` | 2026-12-08 — 66/66 |
+| Invoice & Payment Reminders Assistant | [payment-reminders.md](payment-reminders.md) | `test/e2e/payments-e2e.cjs` | 2026-12-17 — 82/82 |
+| Appointment Reminders & Waitlist Automation | [appointment-reminders.md](appointment-reminders.md) | `test/e2e/appointments-e2e.cjs` | 2026-12-17 — 98/98 |
 | Real estate chatbot | _next_ | — | — |
 
 ## Template for a new service

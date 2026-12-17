@@ -231,7 +231,7 @@ export class AppointmentRemindersService {
       when: fmtWhen(new Date(a.startAt), tz),
       status: a.status, past: new Date(a.startAt).getTime() <= now,
       answeredAt: a.answeredAt || null, clientMessage: a.clientMessage || '', cancelledBy: a.cancelledBy || '',
-      source: a.source, calendarId: a.calendarId || '',
+      source: a.source, calendarId: a.calendarId || '', pageUrl: a.token ? `${frontendUrl()}/a/${a.token}` : '',
       remindersSent: (a.remindersSent || []).length, lastReminderAt: a.lastReminderAt || null, lastChannel: a.lastChannel || '', lastSendError: a.lastSendError || '',
       email: client?.email || '', phone: client?.phone || '', language: client?.language || 'en',
       noContact: !!client ? !client.email && !client.phone : true,

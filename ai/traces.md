@@ -11,6 +11,14 @@ correcting it, don't silently edit history.
 
 ---
 
+## 2026-12-17 — Appointment Reminders & Waitlist Automation (third automation)
+- Owner decisions: name "Appointment Reminders & Waitlist Automation"; Basic $49 ($39) · Pro $99 ($79) · Custom; no SMS (Custom only); waitlist in v1; Pro/Custom get Google/Outlook sign-in + Calendly and WhatsApp from the business's own Meta number. No AI used.
+- Backend: new `appointment-reminders` module (collections `appointments`, `apptclients`, `waitlistentries`, `slotoffers`; settings in `config.appointments`), `calendar-sync.service.ts` (ICS with `rrule`, SSRF guard; Google/Microsoft OAuth with HMAC state, sealed refresh tokens; Calendly personal access token), cron every 5 min (reminders, offer expiry, morning email, Pro monthly report), public `appt/*` routes. Export + purge in account-deletion. Admin cron trigger job `appointment-reminders`.
+- Frontend: service page tabs Appointments / Clients / Waitlist / Calendars / Import / Reminders / Business details / Billing (`appointment-reminders-tabs.tsx`); public `/a/[token]` and `/a/offer/[token]`; no cookie banner/GA on `/a/`.
+- Calendly is token polling, not webhooks, so it works on Calendly's free plan; brochure + content.md wording corrected ("paste a personal access token", not "sign-in").
+- Tests: unit 11 new (165/165), e2e `appointments` 98/98 (fakes for calendar host, Google, Microsoft, Calendly, WhatsApp); payments e2e re-run 82/82.
+- New env: `GOOGLE_CALENDAR_CLIENT_ID/SECRET` (optional, falls back to the login Google client), `MS_CALENDAR_CLIENT_ID/SECRET`.
+
 ## 2026-12-09 — Paid-month renewals
 - Gap found: after the first payment nothing looked at `nextRenewalDate` — no reminder, and an unpaid month kept running. New `billing/subscription-renewal.cron.ts` (09:30 UTC): reminder 5 days before (email + notice, once per renewal date via `userservices.renewalReminderFor`), then active → past_due when the date passes unpaid (email, notice, admin alert). Early monthly payments now extend from the current end date instead of from today. Quotations stay out until Stripe (owner, 2026-12-09). Agent e2e "Renewals" section (14 checks incl. one numbered, saved and emailed invoice per confirmed month).
 - Dashboard hydration fix: the overview renders after mount (the signed-in user is only in the browser).

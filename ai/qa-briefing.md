@@ -1,6 +1,6 @@
 # LogicMate — General Q&A briefing
 
-Living summary for the owner's "LogicMate — General Q&A" session: what is built, decided and pending. Updated by the build session after every piece of work (newest entries in the Change log at the bottom). Last updated: 2026-12-14.
+Living summary for the owner's "LogicMate — General Q&A" session: what is built, decided and pending. Updated by the build session after every piece of work (newest entries in the Change log at the bottom). Last updated: 2026-12-17.
 
 This is what the main build session ("Environment variables and repo setup") built and decided. Keep it as reference for answering questions. Each repo's CLAUDE.md is the full reference.
 
@@ -70,6 +70,23 @@ This is what the main build session ("Environment variables and repo setup") bui
     - The invoice list always showed empty.
     - The cookie banner and Google Analytics were on the private `/pay` page. They are now off there.
 
+### 4. Appointment Reminders & Waitlist Automation (built 2026-12-17)
+- Reminds a business's clients of their appointments, lets them confirm / cancel / ask to reschedule from a private link (`/a/<token>`, no login), and offers freed slots to a waitlist. No AI is used (no AI key needed).
+- Prices: Basic $49/mo ($39 annual), Pro $99/mo ($79 annual), Custom (quote). Catalog slug `appointment-reminders-waitlist`, Pipeline Type `appointment_reminders`, Required API Keys empty.
+- Limits (appointments a month / reminder emails a month / calendars / waitlist): Basic 300 / 1,000 / 1 calendar link / none; Pro 3,000 / 10,000 / 10 / 500; Custom 30,000 / 100,000 / 50 / 5,000 (admin can raise a Custom customer's own).
+- Appointments come in by hand, spreadsheet import, or calendars: Basic = one calendar link (ICS — Google, Outlook, Apple, booking tools); Pro adds Google and Outlook sign-in and Calendly (personal access token). Synced every 15 minutes; a cancelled/deleted calendar event cancels the appointment.
+- Reminders: up to 3 times before (default 1 day + 2 hours), by email from "<Business> via LogicMate" <reminders@notify.logicmate.io> with replies to the business; Pro sends WhatsApp from the business's own Meta number (approved templates `appointment_reminder` and `waitlist_offer`). EN/AR wording (editable on Pro). Owner gets a morning email with today's list; Pro gets a monthly report (no-show rate, repeat no-shows).
+- Waitlist (Pro): a slot freed at least 2 hours ahead goes to up to 3 matching people; first to tap gets it; offer lasts 30 minutes, then the next people.
+- SMS is not included (Custom only, on request).
+- Tests: end-to-end 98/98, unit 11 new (backend total 165/165); payments end-to-end re-run 82/82.
+
+## Owner to-do before Appointment Reminders goes live
+1. Admin → Service Catalog: create it from `appointment-reminders-waitlist-content.md` (Type Automation, Pipeline Type `appointment_reminders`, Required API Keys empty).
+2. Google Calendar sign-in: in Google Cloud, add redirect URI `https://api.logicmate.io/api/v1/appointment-reminders/oauth/google/callback`, enable the Google Calendar API, add the `calendar.readonly` scope and submit the app for Google verification (sensitive scope; until verified, users see an "unverified app" warning and at most 100 test users). Optional Railway vars `GOOGLE_CALENDAR_CLIENT_ID/SECRET` (else the login Google client is used).
+3. Outlook sign-in: in the Microsoft app (client id 8b88ae16-…), add a **Web** platform redirect `https://api.logicmate.io/api/v1/appointment-reminders/oauth/outlook/callback`, create a client secret, add delegated `Calendars.Read`, `User.Read`, `offline_access`; set Railway `MS_CALENDAR_CLIENT_ID` and `MS_CALENDAR_CLIENT_SECRET`.
+4. WhatsApp: each Pro business creates the two Utility templates in its own Meta account (texts shown in the Reminders tab).
+5. Redeploy backend and frontend.
+
 ## Other work this session
 - Removed the "[Admin Alert]" emails that went to every admin on API-key events.
 - Free trial from any marketing page, for every service type:
@@ -99,10 +116,9 @@ This is what the main build session ("Environment variables and repo setup") bui
    - The content file and brochure PDF were delivered and approved.
 
 ## Next to build
-1. Appointment no-show reducer.
-2. Quotation builder.
-3. Supplier bill processing.
-4. CV screening.
+1. Quotation builder.
+2. Supplier bill processing.
+3. CV screening.
 
 Also pending: the Real Estate chatbot's catalog content, and WhatsApp/Instagram go-live per client (needs each client's own Meta app).
 
@@ -121,3 +137,4 @@ Also pending: the Real Estate chatbot's catalog content, and WhatsApp/Instagram 
 - 2026-12-17: No-show automation, owner decisions: Google/Outlook sign-in sync + Calendly on Pro/Custom; automatic WhatsApp (business's own Meta number) on Pro/Custom; waitlist in v1. Clarified to owner: the Microsoft app is reusable for Outlook calendar (needs server-side refresh tokens + Calendars.Read); Google Calendar needs Google's OAuth verification (sensitive scope, days–weeks); Calendly webhooks need the business's paid Calendly plan; WhatsApp keys cannot send SMS (SMS needs the business's own Twilio). Name options + waitlist flow sent; waiting for the owner's pick.
 - 2026-12-17: Owner picked the name "Appointment Reminders & Waitlist Automation"; SMS left out (a customer who needs it goes to Custom); waitlist flow approved for v1. Pricing proposal sent (Basic $29/$23, Pro $79/$63, Custom), awaiting confirmation.
 - 2026-12-17: Appointment Reminders & Waitlist Automation: prices confirmed Basic $49/mo ($39 annual), Pro $99/mo ($79 annual), Custom. Limits: Basic 300 appointments + 1,000 reminder emails a month, 1 calendar link; Pro 3,000 + 10,000, 10 calendars (Google/Outlook/Calendly sign-in), automatic WhatsApp from the business's own number, waitlist 500, editable EN/AR wording, repeat no-show flags + monthly report; Custom 30,000+ / 100,000+, branches, SMS, booking-system links. No AI used. Slug appointment-reminders-waitlist, Pipeline Type appointment_reminders. Content.md + brochure (docs/brochures/appointment-reminders-waitlist.html) delivered for review; code starts after approval.
+- 2026-12-17: Owner approved content + brochure ("Approve and build"). Appointment Reminders & Waitlist Automation built and pushed (backend module `appointment-reminders`, frontend tabs + public pages `/a/<token>` and `/a/offer/<token>`). End-to-end 98/98, payments re-run 82/82. Calendly connects with a personal access token (works on any Calendly plan; polled every 15 min). Owner to-do listed above (catalog entry, Google + Microsoft redirect URIs and secrets, WhatsApp templates).

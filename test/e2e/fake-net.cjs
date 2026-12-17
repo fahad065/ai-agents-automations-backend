@@ -105,6 +105,59 @@ global.fetch = async (input, init = {}) => {
       text: body.text ? String(body.text).slice(0, 3000) : undefined, rtl: /dir="rtl"/.test(body.html || ''), html: body.html ? String(body.html).slice(0, 20000) : undefined, attachments: (body.attachments || []).map((a) => ({ filename: a.filename, bytes: Buffer.from(a.content || '', 'base64').length })) });
     return json({ id: 'fake-email-id' });
   }
+  // Appointment reminders: calendar sources. Fixtures are written by the test.
+  const FIX = path.join(__dirname, 'fixtures');
+  const fixture = (name, fallback) => { try { return fs.readFileSync(path.join(FIX, name), 'utf8'); } catch { return fallback; } };
+  if (url.startsWith('https://calendar.e2e.test/')) {
+    log({ kind: 'ics', url });
+    if (url.includes('/missing')) return new Response('not found', { status: 404 });
+    return new Response(fixture('appt-calendar.ics', 'BEGIN:VCALENDAR\r\nEND:VCALENDAR'), { status: 200, headers: { 'content-type': 'text/calendar' } });
+  }
+  if (url.startsWith('https://oauth2.googleapis.com/token')) {
+    log({ kind: 'google.token', body: String(init.body || '') });
+    const idt = 'x.' + Buffer.from(JSON.stringify({ email: 'frontdesk@gmail.test' })).toString('base64url') + '.y';
+    return json({ access_token: 'g-access', refresh_token: 'g-refresh', id_token: idt, expires_in: 3600 });
+  }
+  if (url.startsWith('https://www.googleapis.com/calendar/v3/users/me/calendarList')) {
+    log({ kind: 'google.calendars', auth });
+    return json({ items: [{ id: 'primary@gmail.test', summary: 'Front desk', primary: true }, { id: 'dr-sara@group.calendar.google.com', summary: 'Dr Sara' }] });
+  }
+  if (url.startsWith('https://www.googleapis.com/calendar/v3/calendars/')) {
+    log({ kind: 'google.events', url, auth });
+    return json({ items: JSON.parse(fixture('google-events.json', '[]')) });
+  }
+  if (url.startsWith('https://login.microsoftonline.com/')) {
+    log({ kind: 'ms.token', body: String(init.body || '') });
+    return json({ access_token: 'ms-access', refresh_token: 'ms-refresh', expires_in: 3600 });
+  }
+  if (url.startsWith('https://graph.microsoft.com/v1.0/me/calendars?') || url === 'https://graph.microsoft.com/v1.0/me/calendars') {
+    log({ kind: 'ms.calendars', auth });
+    return json({ value: [{ id: 'AAMk-room1', name: 'Room 1', isDefaultCalendar: true }] });
+  }
+  if (url.startsWith('https://graph.microsoft.com/v1.0/me/calendars/')) {
+    log({ kind: 'ms.events', url, auth, prefer: init.headers?.Prefer });
+    return json({ value: JSON.parse(fixture('outlook-events.json', '[]')) });
+  }
+  if (url.startsWith('https://graph.microsoft.com/v1.0/me')) {
+    log({ kind: 'ms.me', auth });
+    return json({ mail: 'reception@clinic.test' });
+  }
+  if (url.startsWith('https://api.calendly.com/users/me')) {
+    log({ kind: 'calendly.me', auth });
+    if (auth !== 'Bearer calendly-e2e-token-0123456789abcdef') return json({ message: 'Unauthenticated' }, 401);
+    return json({ resource: { uri: 'https://api.calendly.com/users/U1', email: 'owner@calendly.test' } });
+  }
+  if (url.startsWith('https://api.calendly.com/scheduled_events?')) {
+    log({ kind: 'calendly.events', url });
+    const all = JSON.parse(fixture('calendly-events.json', '[]'));
+    const status = new URL(url).searchParams.get('status');
+    return json({ collection: all.filter((e) => e.status === status).map((e) => ({ uri: e.uri, name: e.name, start_time: e.start_time, end_time: e.end_time, status: e.status })), pagination: {} });
+  }
+  if (url.startsWith('https://api.calendly.com/scheduled_events/')) {
+    const all = JSON.parse(fixture('calendly-events.json', '[]'));
+    const ev = all.find((e) => url.startsWith(e.uri));
+    return json({ collection: ev ? [ev.invitee] : [] });
+  }
   if (/^https:\/\/graph\.(facebook|instagram)\.com\//.test(url)) {
     log({ kind: 'meta', url, method: init.method, auth, body });
     return json({ messages: [{ id: 'wamid.fake' }], message_id: 'm.fake' });

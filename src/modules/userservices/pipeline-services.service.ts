@@ -354,6 +354,9 @@ export class PipelineServicesService {
     if (row.config?.pipelineType === 'document_tracker') {
       throw new BadRequestException('This automation works on its own — add documents in the Documents tab.');
     }
+    if (row.config?.pipelineType === 'appointment_reminders') {
+      throw new BadRequestException('This automation works on its own — add appointments or link a calendar in the Appointments tab.');
+    }
     if (row.config?.pipelineType === 'payment_reminders') {
       throw new BadRequestException('This automation works on its own — add invoices in the Invoices tab.');
     }

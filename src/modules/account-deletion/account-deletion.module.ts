@@ -1,5 +1,6 @@
 import { DocumentTrackerModule } from '../document-tracker/document-tracker.module';
 import { PaymentRemindersModule } from '../payment-reminders/payment-reminders.module';
+import { AppointmentRemindersModule } from '../appointment-reminders/appointment-reminders.module';
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AccountDeletionController } from './account-deletion.controller';
@@ -28,6 +29,7 @@ import { DocumentsModule } from '../documents/documents.module';
     DocumentsModule,
     DocumentTrackerModule,
     PaymentRemindersModule,
+    AppointmentRemindersModule,
   ],
   controllers: [AccountDeletionController],
   providers: [AccountDeletionService, AccountDeletionCron],

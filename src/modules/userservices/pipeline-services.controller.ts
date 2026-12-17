@@ -8,6 +8,8 @@ import { PipelineServicesService } from './pipeline-services.service';
 import { ModuleRef } from '@nestjs/core';
 import { DocumentTrackerReminders } from '../document-tracker/document-tracker.reminders';
 import { PaymentRemindersCron } from '../payment-reminders/payment-reminders.cron';
+import { AppointmentRemindersCron } from '../appointment-reminders/appointment-reminders.cron';
+import { CalendarSyncService } from '../appointment-reminders/calendar-sync.service';
 import { SubscriptionRenewalCron } from '../billing/subscription-renewal.cron';
 
 // Agents/automations a customer owns (userservices, type agent|automation).
@@ -68,6 +70,11 @@ export class PipelineServicesController {
     // Invoice & Payment Reminders: owner lists, summaries and customer emails due now.
     if ((body as any)?.job === 'payment-reminders') {
       return this.moduleRef.get(PaymentRemindersCron, { strict: false }).runDue();
+    }
+    // Appointment Reminders & Waitlist: calendar sync, then reminders/offers/morning emails due now.
+    if ((body as any)?.job === 'appointment-reminders') {
+      const calendars = await this.moduleRef.get(CalendarSyncService, { strict: false }).syncAll();
+      return { ...calendars, ...(await this.moduleRef.get(AppointmentRemindersCron, { strict: false }).runDue()) };
     }
     // Paid months: renewal reminders + lapse to Payment due.
     if ((body as any)?.job === 'renewals') {

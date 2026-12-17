@@ -18,6 +18,7 @@ import { ActivityLogsService } from '../activity-logs/activity-logs.service';
 import { DocumentsService } from '../documents/documents.service';
 import { DocumentTrackerService } from '../document-tracker/document-tracker.service';
 import { PaymentRemindersService } from '../payment-reminders/payment-reminders.service';
+import { AppointmentRemindersService } from '../appointment-reminders/appointment-reminders.service';
 
 export type DeletionMode = 'instant' | 'scheduled';
 
@@ -46,6 +47,7 @@ export class AccountDeletionService {
     private storage: StorageService,
     private trackerService: DocumentTrackerService,
     private paymentsService: PaymentRemindersService,
+    private appointmentsService: AppointmentRemindersService,
   ) {}
 
   // ─── Request / cancel ──────────────────────────────────────
@@ -197,6 +199,17 @@ export class AccountDeletionService {
     csheet.addRow(['Name', 'Email', 'CC', 'Phone', 'Language', 'Unsubscribed', 'Bounced', 'Notes']);
     pay.customers.forEach((c: any) => csheet.addRow([c.name, c.email, c.ccEmail, c.phone, c.language, c.optedOut ? 'yes' : 'no', c.bounced ? 'yes' : 'no', c.notes]));
 
+    const appt = await this.appointmentsService.exportForUser(userId);
+    const asheet = wb.addWorksheet('Appointments');
+    asheet.addRow(['Client', 'Service', 'Starts', 'Ends', 'Status', 'Source', 'Client message', 'Added']);
+    appt.appointments.forEach((a: any) => asheet.addRow([a.clientName, a.service, a.startAt, a.endAt, a.status, a.source, a.clientMessage, a.createdAt]));
+    const acsheet = wb.addWorksheet('Appointment Clients');
+    acsheet.addRow(['Name', 'Email', 'Phone', 'Language', 'Attended', 'No-shows', 'Unsubscribed', 'Notes']);
+    appt.clients.forEach((c: any) => acsheet.addRow([c.name, c.email, c.phone, c.language, c.attended, c.noShows, c.optedOut ? 'yes' : 'no', c.notes]));
+    const wsheet = wb.addWorksheet('Waitlist');
+    wsheet.addRow(['Name', 'Email', 'Phone', 'Service', 'Status', 'Joined']);
+    appt.waitlist.forEach((w: any) => wsheet.addRow([w.name, w.email, w.phone, w.service, w.status, w.createdAt]));
+
     const logs = wb.addWorksheet('Activity Log');
     logs.addRow(['Action', 'Module', 'Description', 'Date']);
     activityLogs.forEach((l: any) => logs.addRow([l.action, l.entityType, l.description, l.createdAt]));
@@ -305,6 +318,8 @@ export class AccountDeletionService {
       this.trackerService.purgeForUser(uid.toString()),
       // Invoice & Payment Reminders invoices, customers and files (and logo).
       this.paymentsService.purgeForUser(uid.toString()),
+      // Appointments, clients, waitlist and offers (calendar links/tokens go with the service row).
+      this.appointmentsService.purgeForUser(uid.toString()),
       // Every chatbot's uploaded knowledge-base photos and PDFs.
       ...chatbotIds.map((id: Types.ObjectId) => this.storage.deletePrefix('public', `chatbots/${id.toString()}/`)),
     ]);

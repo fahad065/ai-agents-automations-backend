@@ -415,6 +415,13 @@ export class PipelineConfig {
   // lastDigestDate, lastCustomerRun, limitWarnings, customLimits.
   @Prop({ type: Object })
   payments?: Record<string, any>;
+
+  // Appointment Reminders & Waitlist only (pipelineType 'appointment_reminders'):
+  // settings, business{}, wording{}, whatsapp{} (token encrypted), calendars[]
+  // (tokens/links encrypted), usage{month,appointments,emails}, lastMorningDate,
+  // lastMonthlyReport, limitWarnings, customLimits.
+  @Prop({ type: Object })
+  appointments?: Record<string, any>;
 }
 
 @Schema({ timestamps: true, collection: 'userservices' })

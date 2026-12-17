@@ -1201,4 +1201,62 @@ export class EmailService {
     await this.send(to.email, `${d.action === 'problem' ? '⚠️' : '💬'} ${head} — ${d.serviceName}`, html);
   }
 
+
+  // ── Appointment Reminders & Waitlist (owner emails) ─────────────────────
+  async sendApptMorning(
+    to: { name: string; email: string },
+    d: { serviceName: string; day: string; rows: { time: string; client: string; service: string; status: string }[]; unconfirmed: number; link: string },
+  ): Promise<void> {
+    const color: Record<string, string> = { Confirmed: '#22c55e', 'Not confirmed': '#f59e0b', Cancelled: '#f87171', 'Wants to reschedule': '#f87171' };
+    const rows = d.rows.map((r) => `<tr>
+      <td style="padding:8px 0;color:#e5e5e5;font-size:14px;font-weight:700;width:70px;">${escapeHtml(r.time)}</td>
+      <td style="padding:8px 0;color:#e5e5e5;font-size:14px;">${escapeHtml(r.client)}${r.service ? ` <span style="color:#737373;">· ${escapeHtml(r.service)}</span>` : ''}</td>
+      <td style="padding:8px 0;font-size:12px;font-weight:700;text-align:right;color:${color[r.status] || '#a3a3a3'};">${escapeHtml(r.status)}</td></tr>`).join('');
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <div style="font-size:40px;margin-bottom:10px;text-align:center;">☀️</div>
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 6px;text-align:center;">Today's appointments — ${escapeHtml(d.day)}</h1>
+        <p style="color:#737373;font-size:13px;margin:0 0 20px;text-align:center;">${d.rows.length} appointment${d.rows.length === 1 ? '' : 's'}${d.unconfirmed ? ` · ${d.unconfirmed} not confirmed yet` : ''} · "${escapeHtml(d.serviceName)}"</p>
+        <table width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+        <div style="text-align:center;margin-top:24px;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open your appointments →</a></div>
+        ${d.unconfirmed ? '<p style="color:#525252;font-size:12px;margin:18px 0 0;text-align:center;">Tip: press "Remind" on an appointment to send a ready-made WhatsApp from your own phone.</p>' : ''}
+      </div>
+    `);
+    await this.send(to.email, `☀️ ${d.rows.length} appointment${d.rows.length === 1 ? '' : 's'} today${d.unconfirmed ? ` — ${d.unconfirmed} not confirmed` : ''}`, html);
+  }
+
+  async sendApptAlert(
+    to: { name: string; email: string },
+    d: { serviceName: string; head: string; icon: string; lines: string[]; message?: string; link: string },
+  ): Promise<void> {
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <div style="font-size:40px;margin-bottom:10px;text-align:center;">${d.icon}</div>
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 10px;text-align:center;">${escapeHtml(d.head)}</h1>
+        ${d.lines.map((l) => `<p style="color:#a3a3a3;font-size:14px;line-height:1.6;margin:0 0 4px;text-align:center;">${escapeHtml(l)}</p>`).join('')}
+        ${d.message ? `<p style="color:#e5e5e5;font-size:14px;line-height:1.6;margin:12px 0 0;padding:12px;border-left:3px solid #7c3aed;background:rgba(124,58,237,0.08);">${escapeHtml(d.message)}</p>` : ''}
+        <div style="text-align:center;margin-top:24px;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open your appointments →</a></div>
+      </div>
+    `);
+    await this.send(to.email, `${d.icon} ${d.head} — ${d.serviceName}`, html);
+  }
+
+  async sendApptMonthly(
+    to: { name: string; email: string },
+    d: { serviceName: string; period: string; total: number; attended: number; noShows: number; cancelled: number; fromWaitlist: number; rate: string; repeat: string[]; link: string },
+  ): Promise<void> {
+    const cell = (label: string, v: string | number) => `<td style="padding:10px;text-align:center;"><div style="color:#e5e5e5;font-size:22px;font-weight:700;">${escapeHtml(String(v))}</div><div style="color:#737373;font-size:11px;text-transform:uppercase;">${label}</div></td>`;
+    const html = this.base(`
+      <div style="padding:36px 32px;">
+        <h1 style="color:#e5e5e5;font-size:20px;font-weight:700;margin:0 0 6px;">Monthly appointments report — ${escapeHtml(d.period)}</h1>
+        <p style="color:#737373;font-size:13px;margin:0 0 18px;">"${escapeHtml(d.serviceName)}"</p>
+        <table width="100%" cellpadding="0" cellspacing="0"><tr>${cell('Appointments', d.total)}${cell('Attended', d.attended)}${cell('No-shows', d.noShows)}</tr>
+        <tr>${cell('No-show rate', d.rate)}${cell('Cancelled', d.cancelled)}${cell('Filled from waitlist', d.fromWaitlist)}</tr></table>
+        ${d.repeat.length ? `<p style="color:#a3a3a3;font-size:13px;margin:18px 0 0;">Clients who missed 2 or more appointments: ${escapeHtml(d.repeat.join(', '))}</p>` : ''}
+        <div style="text-align:center;margin-top:24px;"><a href="${d.link}" style="display:inline-block;background:linear-gradient(135deg,#7c3aed,#6d28d9);color:white;text-decoration:none;padding:12px 26px;border-radius:10px;font-weight:600;font-size:14px;">Open your appointments →</a></div>
+      </div>
+    `);
+    await this.send(to.email, `📊 Monthly appointments report — ${d.period}`, html);
+  }
+
 }

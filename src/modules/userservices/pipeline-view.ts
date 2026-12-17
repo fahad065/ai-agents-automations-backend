@@ -19,6 +19,7 @@ export const PIPELINE_FIELD_PATHS: Record<string, string> = {
 
 import { readSettings } from '../document-tracker/tracker-rules';
 import { readPaymentSettings } from '../payment-reminders/payment-rules';
+import { readApptSettings } from '../appointment-reminders/appointment-rules';
 
 const plain = (v: any) => (v && typeof v.toObject === 'function' ? v.toObject() : v);
 
@@ -74,7 +75,9 @@ export function toPipelineView(row: any) {
       ? (({ reminderHour, reminderMinute, timezone }) => ({ hour: reminderHour, minute: reminderMinute, timezone }))(readSettings(c.tracker))
       : c.pipelineType === 'payment_reminders'
         ? (({ reminderHour, reminderMinute, timezone }) => ({ hour: reminderHour, minute: reminderMinute, timezone }))(readPaymentSettings(c.payments))
-        : undefined,
+        : c.pipelineType === 'appointment_reminders'
+          ? (({ morningHour, morningMinute, timezone }) => ({ hour: morningHour, minute: morningMinute, timezone }))(readApptSettings(c.appointments))
+          : undefined,
     totalRuns: c.totalRuns || 0,
     totalCost: c.totalCost || 0,
     lastRunAt: c.lastRunAt,
